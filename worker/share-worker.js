@@ -59,7 +59,7 @@ export class ShareStore extends DurableObject {
       const existing=this.sql.exec('SELECT id FROM shares WHERE hash=?',hash).toArray()[0];
       if(existing)return json({id:existing.id,reused:true});
       const ipCount=this.sql.exec('SELECT n FROM quota WHERE day=? AND ip=?',day,ipHash).toArray()[0]?.n??0;
-      if(ipCount>=3)return json({error:'新規共有は1日3回までです（UTC基準）。'},429);
+      if(ipCount>=20)return json({error:'新規共有は1日20回までです（UTC基準）。'},429);
       const daily=this.sql.exec('SELECT n FROM quota WHERE day=? AND ip=?',day,'*').toArray()[0]?.n??0;
       if(daily>=500)return json({error:'本日の共有上限に達しました。'},429);
       const used=this.sql.exec("SELECT n FROM totals WHERE key='bytes'").toArray()[0]?.n??0;
