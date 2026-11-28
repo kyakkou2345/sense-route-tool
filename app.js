@@ -1720,10 +1720,9 @@ function duplicateRoute() {
   recalculateAndSave(true);
 }
 
-async function deleteRoute() {
+function deleteRoute() {
   const route = getSelectedRoute();
   if (!route || state.routes.length <= 1) return;
-  if (!await showActionDialog(`「${route.name}」を削除しますか？`)) return;
   state.routes = state.routes.filter((item) => item.id !== route.id);
   state.selectedRouteId = state.routes[0]?.id;
   if (state.selectedResultRouteId === route.id) state.selectedResultRouteId = state.routes[0]?.id;
