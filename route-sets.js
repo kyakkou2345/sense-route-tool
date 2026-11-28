@@ -277,25 +277,6 @@
   saveBtn.onclick = saveCurrent;
 
   // ---- 共有URL ----
-  const toB64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-  const fromB64 = (str) => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
-  async function pipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
-  async function encode(obj) {
-    const raw = new TextEncoder().encode(JSON.stringify(obj));
-    if (typeof CompressionStream === 'undefined') return '0' + toB64(raw);
-    return '1' + toB64(await pipe(raw, new CompressionStream('deflate-raw')));
-  }
-  async function decode(code) {
-    const bytes = fromB64(code.slice(1));
-    const raw = code[0] === '1' ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes;
-    return JSON.parse(new TextDecoder().decode(raw));
-  }
-  async function shareCurrent() {
-    const name = current()?.name ?? '共有セット';
-    const url = `${location.origin}${location.pathname}#s=${await encode({ v: 1, n: name, d: snapshot() })}`;
-    try { await navigator.clipboard.writeText(url); toast(url.length > 6000 ? '共有URLをコピーしました(長いので、一部のアプリでは途中で切れる可能性があります)' : '共有URLをコピーしました'); }
-    catch { openDialog('share', url); }
-  }
   // Separate API: no network calls during normal calculation or saving.
   function shortApi() {
     const configured = globalThis.SHORT_SHARE_API;
@@ -345,32 +326,6 @@
       return true;
     }catch(e){store.selectedId=previousId;persist();applyData(before,'元に戻しました');renderBar();throw e;}
   }
-  async function parseShared(text) {
-    const code = (text.includes('#s=') ? text.split('#s=')[1] : text).trim();
-    if (!code) throw new Error('URLが空です');
-    const obj = await decode(code);
-    if (obj?.v !== 1 || typeof obj.n !== 'string' || !obj.d?.scenario) throw new Error('共有データの形式が違います');
-    if ((obj.d.routes?.length ?? 0) > 30 || (obj.d.cards?.length ?? 0) > 200) throw new Error('共有データが大きすぎます');
-    return obj;
-  }
-  async function importShared(obj) {
-    if (!await confirmLeaveCurrent()) return false;
-    const before = snapshot();
-    const previousId = store.selectedId;
-    const name = store.sets.some((s) => s.name === obj.n) ? `${obj.n} (共有)` : obj.n;
-    const previousStore = structuredClone(store);
-    const s = addSet(name, obj.d);
-    if (!persist()) { store = previousStore; return false; }
-    applyData(s.data, `共有セット「${name}」を追加しました`);
-    baseline[s.id] = signature(snapshot()); renderBar();
-    toast(`共有セット「${name}」を追加して開きました`, () => {
-      applyData(before, '元に戻しました');
-      store.sets = store.sets.filter((entry) => entry.id !== s.id);
-      store.selectedId = previousId; persist(); renderBar();
-    });
-    return true;
-  }
-
   // ---- ダイアログ ----
   const dlg = el('dialog'); dlg.id = 'set-dialog';
   const title = el('h2'), input = el('input'), area = el('textarea'), note = el('p'), err = el('p');
@@ -404,7 +359,8 @@
       onOk = async () => {
         const value = area.value.trim();
         const short = /#r=([A-Za-z0-9_-]{12})$/.exec(value);
-        return short ? openShortRoute(await loadShortRoute(short[1])) : importShared(await parseShared(value));
+        if (!short) throw new Error('短縮共有URL（#r=）を入力してください。旧形式の共有URLは利用できません。');
+        return openShortRoute(await loadShortRoute(short[1]));
       };
     } else if (mode === 'share') {
       title.textContent = '共有URL'; area.hidden = false; area.readOnly = true; area.value = extra; okBtn.hidden = true; cancelBtn.textContent = '閉じる';
@@ -413,9 +369,6 @@
       title.textContent = '共有ルート「'+extra.n+'」';
       note.hidden=false; note.textContent='現在の作業内容と切り替えます。保存済みセットやカード倉庫は上書きしません。';
       okBtn.textContent='読み込む'; onOk=()=>openShortRoute(extra);
-    } else if (mode === 'incoming') {
-      title.textContent = `共有セット「${extra.n}」`;
-      okBtn.textContent = '追加して開く'; onOk = () => importShared(extra);
     }
     if (mode !== 'share') cancelBtn.textContent = 'キャンセル';
     dlg.showModal();
@@ -465,8 +418,7 @@
   if (location.hash.startsWith('#r=')) {
     loadShortRoute(location.hash.slice(3)).then(obj=>openShortRoute(obj,true)).catch(e=>toast('短縮共有URL: '+e.message));
   } else if (location.hash.startsWith('#s=')) {
-    const hash = location.hash;
     history.replaceState(null, '', location.pathname + location.search);
-    parseShared(hash).then((obj) => openDialog('incoming', obj)).catch((e) => toast('共有URLを読み込めませんでした: ' + e.message));
+    toast('旧形式の共有URLは利用できません。短縮共有URLをご利用ください。');
   }
 })();

@@ -51,6 +51,44 @@
     if(x.enhancement && !card.variants.enhancements.some(v=>v.id===x.enhancement)) fail();
     if(x.override!=null) effectGroups(x.override);
   }
+  // Bound the work of the resolved card, not just individual patch values.
+  const MAX_WORK = 20000;
+  function cardWork(card, cfg, turns, carryIn=false) {
+    const custom=card.variants.customs.find(v=>v.id===cfg.custom);
+    const enhancement=card.variants.enhancements.find(v=>v.id===cfg.enhancement);
+    const groups=['preEffects','effects','reservedEffects','endTurnEffects'];
+    const resolved=Object.fromEntries(groups.map(k=>[k,(card[k]??[]).map(e=>({...e}))]));
+    const changes=[...(cfg.base==='plus'?card.variants.plus:[]),...(custom?.patches??[]),...(enhancement?.patches??[])];
+    for(const p of changes) {
+      const e=[...resolved.preEffects,...resolved.effects,...resolved.reservedEffects].find(e=>e.id===p.effectId);
+      if(e)e[p.field]=p.mode==='add'?Number(e[p.field]??0)+p.value:p.value;
+    }
+    if(custom?.snapshot) {
+      for(const k of groups) if(custom.snapshot[k]!=null) {
+        resolved[k]=custom.snapshot[k].map(e=>{
+          const copy={...e};
+          if(k!=='endTurnEffects'&&cfg.base==='plus'&&e.upgradeEnabled)
+            for(const field of ['count','repeat','interval','delay']) {
+              const value=e['upgrade'+field[0].toUpperCase()+field.slice(1)];
+              if(value!==undefined)copy[field]=value;
+            }
+          return copy;
+        });
+      }
+    }
+    if(cfg.override)for(const k of ['preEffects','effects','reservedEffects'])resolved[k]=cfg.override[k]??[];
+    let work=1;
+    for(const k of groups)for(const e of resolved[k]) {
+      for(const field of ['count','repeat','interval','delay','duration'])
+        if(e[field]!=null&&!int(e[field],0,99))fail();
+      if(e.count===0)continue;
+      const count=Math.max(1,e.count??1);
+      if(k==='reservedEffects')work+=99+count*Math.min(turns,Math.max(1,e.repeat??1));
+      else if(k==='endTurnEffects')work+=count*turns;
+      else work+=count;
+    }
+    return work*(carryIn?2:1);
+  }
   function validate(x) {
     if(new TextEncoder().encode(JSON.stringify(x)).length>MAX_BYTES) throw new Error('共有データが64KBを超えています。');
     walk(x);
@@ -73,18 +111,22 @@
       cards.set(c.id,c);
     }
     const route=d.routes[0], used=new Set();
+    let work=0;
+    const charge=n=>{work+=n;if(work>MAX_WORK)throw new Error('共有ルートの計算量が上限を超えています。');};
     if(!obj(route)||!str(route.id)||!str(route.name,200)||!arr(route.turns,10)||route.turns.length!==d.scenario.remainingTurns||!arr(route.hiddenTurns??[],10)) fail();
     for(const t of [...route.turns,...(route.hiddenTurns??[])]) {
       if(!obj(t)||!['vo','da','vi'].includes(t.attribute)||!arr(t.cardIds,50)||!arr(t.configs,50)||t.configs.length!==t.cardIds.length) fail();
       for(let i=0;i<t.cardIds.length;i++){
         const id=t.cardIds[i]; if(!cards.has(id)) fail();
         used.add(id); config(t.configs[i],cards.get(id));
+        charge(cardWork(cards.get(id),t.configs[i],d.scenario.remainingTurns));
       }
     }
     if(!arr(d.scenario.carryInCards??[],50)) fail();
     for(const c of d.scenario.carryInCards??[]) {
       if(!obj(c)||!cards.has(c.cardId)) fail();
       used.add(c.cardId); config(c.config,cards.get(c.cardId));
+      charge(cardWork(cards.get(c.cardId),c.config,d.scenario.remainingTurns,true));
     }
     if(used.size!==cards.size) fail();
     return x;
