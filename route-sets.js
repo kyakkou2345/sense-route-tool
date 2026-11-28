@@ -132,7 +132,6 @@
     ['新規保存', () => openDialog('new')],
     ['名前を変更', () => current() && openDialog('rename')],
     ['共有URLをコピー', shareShortRoute],
-    ['共有URLから追加', () => openDialog('import')],
     ['削除', deleteCurrent, 'danger'],
   ];
   const menuButtons = items.map(([label, fn, cls]) => { const b = el('button', label, cls); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.onclick = () => { menu.hidden = true; fn(); }; menu.append(b); return b; });
@@ -151,7 +150,7 @@
     select.textContent = '';
     select.append(option('', store.sets.length ? 'セットを選択' : '保存済みなし', !store.selectedId));
     for (const s of store.sets) select.append(option(s.id, s.name, s.id === store.selectedId));
-    menuButtons[1].disabled = menuButtons[4].disabled = !current();
+    menuButtons[1].disabled = menuButtons[3].disabled = !current();
     saveBtn.textContent = current() ? 'このセットを保存' : '新規保存';
     updateDirty();
   }
@@ -319,13 +318,12 @@
     sharingShort=true;
     try {
       const data=shortSnapshot(), api=shortApi();
-      if(!window.confirm('現在の局面・ルート・使用カード定義（メモを含む）を外部サービスに保存します。リンクを知っている人は閲覧できます。共有しますか？'))return;
       const res=await fetch(api+'/api/share',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'omit',signal:AbortSignal.timeout(20000)});
       const result=await res.json();
       if(!res.ok||!/^[A-Za-z0-9_-]{12}$/.test(result.id??''))throw new Error(result.error??'共有に失敗しました。');
       const url=location.origin+location.pathname+'#r='+result.id;
-      try{await navigator.clipboard.writeText(url);toast('短縮共有URLをコピーしました');}catch{openDialog('share',url);}
-    } catch(e){toast('短縮共有: '+e.message);}
+      try{await navigator.clipboard.writeText(url);setSaveStatus('共有URLをコピーしました');}catch{openDialog('share',url);}
+    } catch(e){setSaveStatus('共有URLのコピー失敗: '+e.message);}
     finally{sharingShort=false;}
   }
   async function loadShortRoute(id) {
