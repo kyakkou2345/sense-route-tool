@@ -89,6 +89,15 @@
   $('delete-route').textContent='選択したルートを削除';
   $('routes-clear').textContent='全ルートを削除';
   const menuBody=node('div','review-route-menu-body');menuBody.append($('delete-route'),$('routes-clear'));menu.append(menuBody);
+  menuBody.addEventListener('click',event=>{
+    if(event.target.closest('button:not(:disabled)'))menu.open=false;
+  });
+  document.addEventListener('click',event=>{
+    if(menu.open&&!menu.contains(event.target))menu.open=false;
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&menu.open){menu.open=false;summary.focus();}
+  });
   routeActions.append($('add-route'),$('duplicate-route'),history,menu);
   $('route-library').before(routeActions);
   routesAside.querySelectorAll('.panel-header,.button-row').forEach(el=>el.remove());

@@ -2416,26 +2416,7 @@ function bindEvents() {
 
   $('add-route').addEventListener('click', addRoute);
   $('duplicate-route').addEventListener('click', duplicateRoute);
-  const deleteMenu = $('route-delete-menu');
-  const deleteToggle = $('delete-route');
-  function closeDeleteMenu() {
-    deleteMenu.hidden = true;
-    deleteToggle.setAttribute('aria-expanded', 'false');
-  }
-  deleteToggle.addEventListener('click', () => {
-    deleteMenu.hidden = !deleteMenu.hidden;
-    deleteToggle.setAttribute('aria-expanded', String(!deleteMenu.hidden));
-  });
-  $('delete-route-selected').addEventListener('click', () => {
-    closeDeleteMenu();
-    deleteRoute();
-  });
-  document.addEventListener('click', (event) => {
-    if (!deleteMenu.contains(event.target) && !deleteToggle.contains(event.target)) closeDeleteMenu();
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeDeleteMenu();
-  });
+  $('delete-route').addEventListener('click', deleteRoute);
   $('route-name').addEventListener('input', () => {
     const route = getSelectedRoute();
     if (!route) return;
