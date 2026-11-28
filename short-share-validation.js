@@ -94,7 +94,7 @@
     walk(x);
     if(!obj(x)||x.v!==1||!str(x.n,200)||!obj(x.d)) fail();
     const d=x.d;
-    if(!obj(d.scenario)||!int(d.scenario.remainingTurns,1,10)||!int(d.cardDefaultsRevision,0,999)||!arr(d.routes,1)||d.routes.length!==1||!arr(d.cards,100)||!arr(d.externalOrder,10)) fail();
+    if(!obj(d.scenario)||!int(d.scenario.remainingTurns,1,10)||!int(d.cardDefaultsRevision,0,999)||!arr(d.routes,30)||d.routes.length===0||!arr(d.cards,100)||!arr(d.externalOrder,10)) fail();
     if(Object.keys(d).some(k=>!['scenario','routes','cards','externalOrder','cardDefaultsRevision'].includes(k))) fail();
     const cards=new Map();
     for(const c of d.cards) {
@@ -110,23 +110,26 @@
       }
       cards.set(c.id,c);
     }
-    const route=d.routes[0], used=new Set();
+    const used=new Set(), routeIds=new Set();
     let work=0;
     const charge=n=>{work+=n;if(work>MAX_WORK)throw new Error('共有ルートの計算量が上限を超えています。');};
-    if(!obj(route)||!str(route.id)||!str(route.name,200)||!arr(route.turns,10)||route.turns.length!==d.scenario.remainingTurns||!arr(route.hiddenTurns??[],10)) fail();
-    for(const t of [...route.turns,...(route.hiddenTurns??[])]) {
-      if(!obj(t)||!['vo','da','vi'].includes(t.attribute)||!arr(t.cardIds,50)||!arr(t.configs,50)||t.configs.length!==t.cardIds.length) fail();
-      for(let i=0;i<t.cardIds.length;i++){
-        const id=t.cardIds[i]; if(!cards.has(id)) fail();
-        used.add(id); config(t.configs[i],cards.get(id));
-        charge(cardWork(cards.get(id),t.configs[i],d.scenario.remainingTurns));
+    for(const route of d.routes) {
+      if(!obj(route)||!str(route.id)||!route.id||routeIds.has(route.id)||!str(route.name,200)||!arr(route.turns,10)||route.turns.length!==d.scenario.remainingTurns||!arr(route.hiddenTurns??[],10)) fail();
+      routeIds.add(route.id);
+      for(const t of [...route.turns,...(route.hiddenTurns??[])]) {
+        if(!obj(t)||!['vo','da','vi'].includes(t.attribute)||!arr(t.cardIds,50)||!arr(t.configs,50)||t.configs.length!==t.cardIds.length) fail();
+        for(let i=0;i<t.cardIds.length;i++){
+          const id=t.cardIds[i]; if(!cards.has(id)) fail();
+          used.add(id); config(t.configs[i],cards.get(id));
+          charge(cardWork(cards.get(id),t.configs[i],d.scenario.remainingTurns));
+        }
       }
     }
     if(!arr(d.scenario.carryInCards??[],50)) fail();
     for(const c of d.scenario.carryInCards??[]) {
       if(!obj(c)||!cards.has(c.cardId)) fail();
       used.add(c.cardId); config(c.config,cards.get(c.cardId));
-      charge(cardWork(cards.get(c.cardId),c.config,d.scenario.remainingTurns,true));
+      charge(cardWork(cards.get(c.cardId),c.config,d.scenario.remainingTurns,true)*d.routes.length);
     }
     if(used.size!==cards.size) fail();
     return x;

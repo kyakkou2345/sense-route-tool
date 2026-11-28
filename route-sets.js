@@ -285,13 +285,13 @@
     throw new Error('短縮共有APIが未設定です。');
   }
   function shortSnapshot() {
-    readScenarioFromInputs();
-    const full = collectRouteShareData();
-    const route = full.routes[0], scenario = full.scenario;
-    for (const t of [...route.turns, ...(route.hiddenTurns ?? [])]) t.configs = t.cardIds.map((_,i)=>normalizeConfig(t.configs?.[i],t.upgraded?.[i]));
-    for (const e of scenario.carryInCards ?? []) e.config = normalizeConfig(e.config,e.upgraded);
-    const cards=full.cards; cards.forEach(ensureVariants);
-    return ShortShareValidation.validate(JSON.parse(JSON.stringify({v:1,n:route.name,d:{cardDefaultsRevision:SCORE_CARD_DEFAULTS_REVISION,scenario,routes:[route],cards,externalOrder:full.externalOrder}})));
+    const d = snapshot();
+    if (!d.routes.length) throw new Error('共有するルートがありません。');
+    for (const route of d.routes) for (const t of [...route.turns, ...(route.hiddenTurns ?? [])])
+      t.configs = t.cardIds.map((_,i)=>normalizeConfig(t.configs?.[i],t.upgraded?.[i]));
+    for (const e of d.scenario.carryInCards ?? []) e.config = normalizeConfig(e.config,e.upgraded);
+    d.cards.forEach(ensureVariants);
+    return ShortShareValidation.validate(JSON.parse(JSON.stringify({v:1,n:current()?.name ?? '共有セット',d})));
   }
   let sharingShort=false;
   async function shareShortRoute() {
@@ -320,9 +320,9 @@
     store.selectedId='';
     if(!persist()){store.selectedId=previousId;return false;}
     try{
-      applyData(obj.d,'共有ルートを読み込みました');
+      applyData(obj.d,'共有セットを読み込みました');
       renderBar();
-      toast('共有ルートを読み込みました',()=>{applyData(before,'元に戻しました');store.selectedId=previousId;persist();renderBar();});
+      toast('共有セットを読み込みました',()=>{applyData(before,'元に戻しました');store.selectedId=previousId;persist();renderBar();});
       return true;
     }catch(e){store.selectedId=previousId;persist();applyData(before,'元に戻しました');renderBar();throw e;}
   }
@@ -366,7 +366,7 @@
       title.textContent = '共有URL'; area.hidden = false; area.readOnly = true; area.value = extra; okBtn.hidden = true; cancelBtn.textContent = '閉じる';
       note.hidden = false; note.textContent = '自動コピーできませんでした。選択してコピーしてください。';
     } else if (mode === 'incoming-route') {
-      title.textContent = '共有ルート「'+extra.n+'」';
+      title.textContent = '共有セット「'+extra.n+'」';
       note.hidden=false; note.textContent='現在の作業内容と切り替えます。保存済みセットやカード倉庫は上書きしません。';
       okBtn.textContent='読み込む'; onOk=()=>openShortRoute(extra);
     }
