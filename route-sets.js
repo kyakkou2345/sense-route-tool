@@ -131,8 +131,7 @@
   const items = [
     ['新規保存', () => openDialog('new')],
     ['名前を変更', () => current() && openDialog('rename')],
-    ['共有URLをコピー', shareCurrent],
-    ['現在のルートを短縮URLで共有', shareShortRoute],
+    ['共有URLをコピー', shareShortRoute],
     ['共有URLから追加', () => openDialog('import')],
     ['削除', deleteCurrent, 'danger'],
   ];
@@ -303,7 +302,7 @@
     const configured = globalThis.SHORT_SHARE_API;
     if (typeof configured === 'string' && configured.startsWith('https://')) return configured.replace(/\/$/, '');
     if (location.hostname.endsWith('.workers.dev')) return location.origin;
-    throw new Error('短縮共有APIが未設定です。従来の共有URLは利用できます。');
+    throw new Error('短縮共有APIが未設定です。');
   }
   function shortSnapshot() {
     readScenarioFromInputs();
@@ -336,8 +335,8 @@
     if(!res.ok)throw new Error(data.error??'読み込み失敗');
     return ShortShareValidation.validate(data);
   }
-  async function openShortRoute(obj) {
-    if(!await confirmLeaveCurrent())return false;
+  async function openShortRoute(obj, direct = false) {
+    if(!direct && !await confirmLeaveCurrent())return false;
     const before=snapshot(), previousId=store.selectedId;
     store.selectedId='';
     if(!persist()){store.selectedId=previousId;return false;}
@@ -404,7 +403,11 @@
     } else if (mode === 'import') {
       title.textContent = '共有URLから追加'; area.hidden = false; area.readOnly = false; area.value = ''; area.placeholder = '共有URLを貼り付け';
       okBtn.textContent = '追加して開く';
-      onOk = async () => importShared(await parseShared(area.value));
+      onOk = async () => {
+        const value = area.value.trim();
+        const short = /#r=([A-Za-z0-9_-]{12})$/.exec(value);
+        return short ? openShortRoute(await loadShortRoute(short[1])) : importShared(await parseShared(value));
+      };
     } else if (mode === 'share') {
       title.textContent = '共有URL'; area.hidden = false; area.readOnly = true; area.value = extra; okBtn.hidden = true; cancelBtn.textContent = '閉じる';
       note.hidden = false; note.textContent = '自動コピーできませんでした。選択してコピーしてください。';
@@ -462,7 +465,7 @@
   if (corrected) persist();
   renderBar();
   if (location.hash.startsWith('#r=')) {
-    loadShortRoute(location.hash.slice(3)).then(obj=>openDialog('incoming-route',obj)).catch(e=>toast('短縮共有URL: '+e.message));
+    loadShortRoute(location.hash.slice(3)).then(obj=>openShortRoute(obj,true)).catch(e=>toast('短縮共有URL: '+e.message));
   } else if (location.hash.startsWith('#s=')) {
     const hash = location.hash;
     history.replaceState(null, '', location.pathname + location.search);
