@@ -1,3 +1,4 @@
+import { DurableObject } from 'cloudflare:workers';
 import '../short-share-validation.js';
 const {validate,MAX_BYTES}=globalThis.ShortShareValidation;
 const ORIGIN='https://kyakkou2345.github.io';
@@ -38,8 +39,8 @@ export default {async fetch(req,env){
     return await db.fetch('https://internal/write',{method:'POST',body:JSON.stringify({day,ipHash,data,hash})});
   }catch{return json({error:'共有サービスを利用できません。'},503);}
 }};
-export class ShareStore {
-  constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;
+export class ShareStore extends DurableObject {
+  constructor(ctx,env){super(ctx,env);this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, hash TEXT UNIQUE NOT NULL, data TEXT NOT NULL, bytes INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS quota (day TEXT NOT NULL, ip TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day,ip))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS totals (key TEXT PRIMARY KEY, n INTEGER NOT NULL)');
@@ -62,7 +63,7 @@ export class ShareStore {
       const daily=this.sql.exec('SELECT n FROM quota WHERE day=? AND ip=?',day,'*').toArray()[0]?.n??0;
       if(daily>=500)return json({error:'本日の共有上限に達しました。'},429);
       const used=this.sql.exec("SELECT n FROM totals WHERE key='bytes'").toArray()[0]?.n??0;
-      if(used+bytes>128*1024*1024)return json({error:'共有サービスの保存容量上限に達しました。'},503);
+      if(used+bytes>100*1024*1024)return json({error:'共有サービスの保存容量上限に達しました。'},503);
       let id=idFor();while(this.sql.exec('SELECT id FROM shares WHERE id=?',id).toArray().length)id=idFor();
       this.sql.exec('INSERT INTO shares VALUES(?,?,?,?)',id,hash,data,bytes);
       for(const ip of [ipHash,'*'])this.sql.exec('INSERT INTO quota VALUES(?,?,1) ON CONFLICT(day,ip) DO UPDATE SET n=n+1',day,ip);
