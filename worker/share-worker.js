@@ -18,9 +18,19 @@ const hex=a=>Array.from(new Uint8Array(a),b=>b.toString(16).padStart(2,'0')).joi
 const digest=async s=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 const idFor=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(9)))).replace(/\+/g,'-').replace(/\//g,'_');
 const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+const LOCAL_ORIGINS = new Set(['http://127.0.0.1:5500','http://localhost:5500']);
 export default {async fetch(req,env){
+  const origin=req.headers.get('Origin');
+  const response=await handleRequest(req,env);
+  if(!LOCAL_ORIGINS.has(origin))return response;
+  const h=new Headers(response.headers);
+  h.set('Access-Control-Allow-Origin',origin);
+  h.append('Vary','Origin');
+  return new Response(response.body,{status:response.status,headers:h});
+}};
+async function handleRequest(req,env){
   const u=new URL(req.url),ip=req.headers.get('CF-Connecting-IP');
-  if(req.headers.get('Origin')&&req.headers.get('Origin')!==ORIGIN&&req.headers.get('Origin')!==u.origin) return json({error:'Origin not allowed'},403);
+  if(req.headers.get('Origin')&&req.headers.get('Origin')!==ORIGIN&&req.headers.get('Origin')!==u.origin&&!LOCAL_ORIGINS.has(req.headers.get('Origin'))) return json({error:'Origin not allowed'},403);
   if(req.method==='OPTIONS') return new Response(null,{status:204,headers});
   if(u.pathname==='/api/health'&&req.method==='GET') return json({ok:true});
   const match=/^\/api\/share\/([A-Za-z0-9_-]{12})$/.exec(u.pathname);
@@ -38,7 +48,7 @@ export default {async fetch(req,env){
     const hash=await digest(data);
     return await db.fetch('https://internal/write',{method:'POST',body:JSON.stringify({day,ipHash,data,hash})});
   }catch{return json({error:'共有サービスを利用できません。'},503);}
-}};
+}
 export class ShareStore extends DurableObject {
   constructor(ctx,env){super(ctx,env);this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, hash TEXT UNIQUE NOT NULL, data TEXT NOT NULL, bytes INTEGER NOT NULL)');
