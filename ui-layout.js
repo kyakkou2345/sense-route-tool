@@ -52,7 +52,7 @@
   const conc=section('集中強化','review-concentration',concentration);
   const multi=section('ターン倍率','review-multipliers',multipliers);
   const ext=section('外部効果・脚光','review-external',external);
-  const reservation=section('予約効果','review-reservation',carry);
+  const reservation=section('予約効果・キャラ固有等設定','review-reservation',carry);
   const reservationHead=node('div','panel-header'); reservationHead.append(reservation.querySelector('h2'),$('add-carry-in'));reservation.prepend(reservationHead);
   // Hidden legacy elements remain connected for old event bindings/migrations.
   const legacy=node('div');legacy.hidden=true; [...scene.children].forEach(el=>legacy.append(el));

@@ -144,6 +144,7 @@ function defaultScenario() {
     ljPitem: { enabled: true, activeRemaining: 1, uses: 1, concGainBoost: 25 },
     tenshin: { enabled: false },
     kyakkou: { enabled: false, upgradeLevel: 0, enhanced: false, national: false, count: 0 },
+    tsubameActivations: 0,
     carryInCards: [],
   };
 }
@@ -437,6 +438,7 @@ function normalizeScenario(raw = {}) {
     natsuya: { ...defaults.natsuya, ...(raw.natsuya ?? {}) },
     lj: { ...defaults.lj, ...(raw.lj ?? {}) },
     ljPitem: { ...defaults.ljPitem, ...(raw.ljPitem ?? {}) },
+    tsubameActivations: clampInt(raw.tsubameActivations, 0, 2, 0),
     carryInCards: Array.isArray(raw.carryInCards) ? raw.carryInCards.map((item = {}) => ({
       id: item.id || uuid(),
       cardId: String(item.cardId || ''),
@@ -1298,11 +1300,49 @@ function isHachikuCard(card) {
   return card?.id === 'd3e1e7b9-88ac-4462-bc6f-fc41697e09ce' || card?.name === '破竹の勢い';
 }
 
+const TSUBAME_OPTION = 'character:unbalanced-tsubame';
 function renderCarryInCards() {
   const list = $('carry-in-list');
   list.textContent = '';
   const available = state.cards.filter((card) => card.id !== 'route-drink:macchiato' && (card.reservedEffects.length > 0 || card.endTurnEffects?.length > 0));
-  if (!state.scenario.carryInCards.some(entry => entry.cardId !== 'route-drink:macchiato')) {
+  const appendOptions = (select, selected) => {
+    if (!state.scenario.tsubameActivations || selected === TSUBAME_OPTION)
+      select.append(option(TSUBAME_OPTION, 'アンバランス燕固有', selected === TSUBAME_OPTION));
+    available.forEach(card => select.append(option(card.id, card.name, card.id === selected)));
+  };
+  if (state.scenario.tsubameActivations) {
+    const row = document.createElement('div');
+    row.className = 'carry-in-item';
+    const select = document.createElement('select');
+    appendOptions(select, TSUBAME_OPTION);
+    select.addEventListener('change', () => {
+      if (select.value === TSUBAME_OPTION) return;
+      state.scenario.tsubameActivations = 0;
+      state.scenario.carryInCards.push({id:uuid(), cardId:select.value, upgraded:false, config:blankConfig(), usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});
+      renderCarryInCards(); recalculateAndSave();
+    });
+    const actions = document.createElement('div');
+    actions.className = 'carry-in-actions';
+    actions.append(button('×', 'small icon danger', () => {
+      state.scenario.tsubameActivations = 0;
+      renderCarryInCards(); recalculateAndSave();
+    }));
+    const label = document.createElement('label');
+    label.className = 'carry-turn';
+    const used = document.createElement('input');
+    used.type = 'number'; used.min = '1'; used.max = '2'; used.step = '1';
+    used.value = state.scenario.tsubameActivations;
+    used.setAttribute('aria-label', '発動回数');
+    used.addEventListener('input', () => {
+      state.scenario.tsubameActivations = clampInt(used.value,1,2,2);
+      recalculateAndSave();
+    });
+    used.addEventListener('change', () => {used.value = state.scenario.tsubameActivations;});
+    label.append('あと', used, '回発動');
+    row.append(select, actions, label);
+    list.append(row);
+  }
+  if (!state.scenario.tsubameActivations && !state.scenario.carryInCards.some(entry => entry.cardId !== 'route-drink:macchiato')) {
     const empty = document.createElement('p');
     empty.className = 'muted';
     empty.textContent = '設定なし';
@@ -1322,11 +1362,16 @@ function renderCarryInCards() {
     if (current && !available.some((card) => card.id === current.id)) {
       select.append(option(current.id, `${current.name}（予約効果なし）`, true));
     }
-    available.forEach((card) => select.append(option(card.id, card.name, card.id === entry.cardId)));
+    appendOptions(select, entry.cardId);
     const currentEntry = () => state.scenario.carryInCards.find(item => item.id === entry.id);
     select.addEventListener('change', () => {
       const entry = currentEntry();
       if (!entry) return;
+      if (select.value === TSUBAME_OPTION) {
+        state.scenario.carryInCards = state.scenario.carryInCards.filter(item => item.id !== entry.id);
+        state.scenario.tsubameActivations = 2;
+        renderCarryInCards(); recalculateAndSave(); return;
+      }
       entry.cardId = select.value;
       entry.config = blankConfig();
       delete entry.reservedTurns;
@@ -1437,6 +1482,10 @@ function renderCarryInCards() {
 }
 
 function addCarryInCard() {
+  if (!state.scenario.tsubameActivations) {
+    state.scenario.tsubameActivations = 2;
+    renderCarryInCards(); recalculateAndSave(); return;
+  }
   const card = state.cards.find((item) => item.id !== 'route-drink:macchiato' && (item.reservedEffects.length > 0 || item.endTurnEffects?.length > 0));
   if (!card) {
     setSaveStatus('予約効果を持つカードがありません');
@@ -1761,6 +1810,7 @@ function buildCalcState() {
     score: 0,
     natsuyaRemaining: Math.max(1, Math.floor(s.natsuya.remaining)),
     kyakkouCount: s.kyakkou.count,
+    tsubameRemaining: clampInt(s.tsubameActivations,0,2,0),
   };
 }
 
@@ -1843,7 +1893,19 @@ function currentParamBoost(calc) {
   return calc.timedParamBoosts.reduce((total, buff) => total + buff.value, calc.paramBoost);
 }
 
-function applyEffect(calc, card, rawEffect, events, upgraded = false, sourceSuffix = '') {
+function addGood(calc, events, value, source, direct) {
+  const before = calc.good;
+  const gained = value > 0 ? ceilScore(value * (1 + (calc.goodGainBoost ?? 0))) : value;
+  if (calc.good === 0 && gained > 0) calc.goodFresh = true;
+  calc.good = Math.max(0, calc.good + gained);
+  if (calc.good !== before) events.push(`${source} 好調 ${fmt(before, 2)} → ${fmt(calc.good, 2)}`);
+  if (direct && gained >= 7 && calc.tsubameRemaining > 0) {
+    calc.tsubameRemaining--;
+    addGood(calc, events, 6, 'アンバランス燕固有', true);
+  }
+}
+
+function applyEffect(calc, card, rawEffect, events, upgraded = false, sourceSuffix = '', direct = false) {
   const effect = resolveEffect(rawEffect, upgraded);
   if (effect.count === 0) return;
   const value = number(effect.value);
@@ -1869,14 +1931,9 @@ function applyEffect(calc, card, rawEffect, events, upgraded = false, sourceSuff
         if (calc.concentration !== before) events.push(`${source} 集中 ${fmt(before, 2)} → ${fmt(calc.concentration, 2)}`);
       } else addConcentration(calc, events, value, source);
       break;
-    case 'good': {
-      const before = calc.good;
-      const gained = value > 0 ? ceilScore(value * (1 + (calc.goodGainBoost ?? 0))) : value;
-      if (calc.good === 0 && gained > 0) calc.goodFresh = true;
-      calc.good = Math.max(0, calc.good + gained);
-      if (calc.good !== before) events.push(`${source} 好調 ${fmt(before, 2)} → ${fmt(calc.good, 2)}`);
+    case 'good':
+      addGood(calc, events, value, source, direct);
       break;
-    }
     case 'superGood': {
       const before = calc.superGoodTurns;
       calc.superGoodTurns = Math.max(0, before + value);
@@ -2021,10 +2078,10 @@ function simulateRoute(route) {
       if (card.unconfigured) warnings.push(`${card.name}: 追加強化が未設定です。`);
       const beforeScore = calc.score;
       const events = [];
-      card.preEffects.forEach((effect) => applyEffect(calc, { ...card, name: '使用時効果' }, effect, events, upgraded));
+      card.preEffects.forEach((effect) => applyEffect(calc, { ...card, name: '使用時効果' }, effect, events, upgraded, '', true));
       state.externalOrder.filter((id) => id !== 'natsuya').forEach((id) => applyExternalEffect(id, calc, card, events));
       applyExternalEffect('natsuya', calc, card, events);
-      card.effects.forEach((effect) => applyEffect(calc, card, effect, events, upgraded));
+      card.effects.forEach((effect) => applyEffect(calc, card, effect, events, upgraded, '', true));
       scheduleReservedEffects(reservedQueue, card, remaining, upgraded, route.turns.length);
       applyKyakkou(calc, card, events);
       cards.push({
