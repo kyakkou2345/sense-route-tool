@@ -97,6 +97,7 @@
     if(!obj(d.scenario)||!int(d.scenario.remainingTurns,1,10)||!int(d.cardDefaultsRevision,0,999)||!arr(d.routes,30)||d.routes.length===0||!arr(d.cards,100)||!arr(d.externalOrder,10)) fail();
     if(Object.keys(d).some(k=>!['scenario','routes','cards','externalOrder','cardDefaultsRevision'].includes(k))) fail();
     if(d.scenario.misuzuEnabled!=null&&typeof d.scenario.misuzuEnabled!=='boolean')fail();
+    if(d.scenario.misuzuPitemEnhanced!=null&&typeof d.scenario.misuzuPitemEnhanced!=='boolean')fail();
     if(d.scenario.concGainAddRows!=null){if(!arr(d.scenario.concGainAddRows,99))fail();for(const row of d.scenario.concGainAddRows){if(!obj(row)||!int(row.value,0,999)||!int(row.turns,1,99)||typeof row.fresh!=='boolean')fail();}}
     const cards=new Map();
     for(const c of d.cards) {
