@@ -2208,6 +2208,7 @@ function applyApprovedCardDefaults(data, includeDefaults = true) {
   return data;
 }
 
+INITIAL_CARD_DEFINITIONS.cards.push({"id":"search-character:misuzu","name":"波間に揺れる光","kind":"active","preEffects":[{"id":"misuzu-cost","type":"concentration","value":-2,"count":1}],"effects":[{"id":"misuzu-score","type":"score","value":3,"count":1,"concRate":2,"goodRate":1},{"id":"misuzu-add","type":"concGainAdd","value":1,"duration":4,"count":1}],"reservedEffects":[],"endTurnEffects":[],"variants":{"plus":[{"effectId":"misuzu-cost","field":"value","mode":"set","value":-1},{"effectId":"misuzu-score","field":"value","mode":"set","value":7}],"customs":[],"enhancements":[]}});
 const SCORE_CARD_DEFAULTS_REVISION = 2;
 
 function applyScoreCardDefaults(data, revision = data.cardDefaultsRevision) {
