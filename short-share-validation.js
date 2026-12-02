@@ -6,7 +6,7 @@
   const arr = (x,n) => Array.isArray(x) && x.length <= n;
   const str = (x,n=256) => typeof x === 'string' && x.length <= n;
   const int = (x,a,b) => Number.isInteger(x) && x >= a && x <= b;
-  const allowed = new Set(['score','goodScore','concentration','good','superGood','paramBoost','concGainBoost','concScoreBoost','goodGainBoost']);
+  const allowed = new Set(['score','goodScore','concentration','good','superGood','paramBoost','concGainBoost','concGainAdd','concScoreBoost','goodGainBoost']);
   const fields = new Set(['value','count','concRate','goodRate','delay','repeat','interval','duration','goodThreshold']);
   function walk(x, depth=0, key='') {
     if (depth>16) fail();
@@ -96,6 +96,8 @@
     const d=x.d;
     if(!obj(d.scenario)||!int(d.scenario.remainingTurns,1,10)||!int(d.cardDefaultsRevision,0,999)||!arr(d.routes,30)||d.routes.length===0||!arr(d.cards,100)||!arr(d.externalOrder,10)) fail();
     if(Object.keys(d).some(k=>!['scenario','routes','cards','externalOrder','cardDefaultsRevision'].includes(k))) fail();
+    if(d.scenario.misuzuEnabled!=null&&typeof d.scenario.misuzuEnabled!=='boolean')fail();
+    if(d.scenario.concGainAddRows!=null){if(!arr(d.scenario.concGainAddRows,99))fail();for(const row of d.scenario.concGainAddRows){if(!obj(row)||!int(row.value,0,999)||!int(row.turns,1,99)||typeof row.fresh!=='boolean')fail();}}
     const cards=new Map();
     for(const c of d.cards) {
       if(!obj(c)||!str(c.id)||!c.id||cards.has(c.id)||!str(c.name)||!['active','mental','drink'].includes(c.kind)||!obj(c.variants)) fail();
