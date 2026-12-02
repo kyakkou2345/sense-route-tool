@@ -18,7 +18,7 @@ const hex=a=>Array.from(new Uint8Array(a),b=>b.toString(16).padStart(2,'0')).joi
 const digest=async s=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 const idFor=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(9)))).replace(/\+/g,'-').replace(/\//g,'_');
 const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
-const LOCAL_ORIGINS = new Set(['http://127.0.0.1:5500','http://localhost:5500']);
+const LOCAL_ORIGINS = new Set(['http://127.0.0.1:5500','http://localhost:5500','http://127.0.0.1:8767']);
 export default {async fetch(req,env){
   const origin=req.headers.get('Origin');
   const response=await handleRequest(req,env);
