@@ -745,7 +745,20 @@ function loadSavedData() {
 function renderConcGainAddRows() {
   const list=$('conc-gain-add-list');if(!list)return;list.replaceChildren();
   state.scenario.concGainAddRows??=[];
-  state.scenario.concGainAddRows.forEach((row,i)=>{const line=document.createElement('div');line.className='buff-input-row';const label=document.createElement('span');label.textContent='追加量';const value=document.createElement('input');value.type='number';value.min='0';value.max='999';value.value=row.value;value.setAttribute('aria-label','集中増加量追加');const turns=document.createElement('input');turns.type='number';turns.min='1';turns.max='99';turns.value=row.turns;turns.setAttribute('aria-label','残りターン');const duration=document.createElement('label');duration.className='buff-duration';duration.append('ターン',turns);const fresh=document.createElement('input');fresh.type='checkbox';fresh.checked=row.fresh;const fl=document.createElement('label');fl.className='buff-fresh';fl.append(fresh,'同ターン付与');const change=()=>{row.value=clampInt(value.value,0,999,0);row.turns=clampInt(turns.value,1,99,4);row.fresh=fresh.checked;recalculateAndSave();};value.onchange=turns.onchange=fresh.onchange=change;const wrap=document.createElement('div');wrap.className='stack';line.append(label,value,duration,fl);wrap.append(line,button('×','small danger',()=>{state.scenario.concGainAddRows.splice(i,1);renderConcGainAddRows();recalculateAndSave();}));list.append(wrap);});
+  state.scenario.concGainAddRows.forEach((row,i)=>{
+    const line=document.createElement('div');line.className='buff-input-row conc-gain-add-row';
+    const label=document.createElement('span');label.textContent='集中増加量追加';
+    const value=document.createElement('input');value.type='number';value.min='0';value.max='999';value.step='1';value.value=row.value;value.setAttribute('aria-label','集中増加量追加');
+    const amount=document.createElement('label');amount.className='buff-percent';amount.append(value);
+    const turns=document.createElement('input');turns.type='number';turns.min='1';turns.max='99';turns.step='1';turns.value=row.turns;turns.setAttribute('aria-label','集中増加量追加の残りターン');
+    const duration=document.createElement('label');duration.className='buff-duration';const unit=document.createElement('span');unit.textContent='ターン';duration.append(turns,unit);
+    const fresh=document.createElement('input');fresh.type='checkbox';fresh.checked=row.fresh;const fl=document.createElement('label');fl.className='buff-fresh';fl.append(fresh,'同ターン付与');
+    const change=()=>{row.value=clampInt(value.value,0,999,0);row.turns=clampInt(turns.value,1,99,4);row.fresh=fresh.checked;recalculateAndSave();};
+    value.onchange=turns.onchange=fresh.onchange=change;
+    const remove=button('×','small icon danger',()=>{state.scenario.concGainAddRows.splice(i,1);renderConcGainAddRows();recalculateAndSave();});remove.setAttribute('aria-label','集中増加量追加を削除');
+    const controls=document.createElement('div');controls.className='conc-gain-add-actions';controls.append(fl,remove);
+    line.append(label,amount,duration,controls);list.append(line);
+  });
 }
 function applyScenarioToInputs() {
   const s = state.scenario;
