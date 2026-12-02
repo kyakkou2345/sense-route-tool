@@ -147,6 +147,7 @@ function defaultScenario() {
     kyakkou: { enabled: false, upgradeLevel: 0, enhanced: false, national: false, count: 0 },
     tsubameActivations: 0,
     misuzuEnabled: false,
+    misuzuPitemEnhanced: false,
     concGainAddRows: [],
     carryInCards: [],
   };
@@ -443,6 +444,7 @@ function normalizeScenario(raw = {}) {
     ljPitem: { ...defaults.ljPitem, ...(raw.ljPitem ?? {}) },
     tsubameActivations: clampInt(raw.tsubameActivations, 0, 2, 0),
     misuzuEnabled: Boolean(raw.misuzuEnabled),
+    misuzuPitemEnhanced: raw.misuzuPitemEnhanced === true,
     concGainAddRows: Array.isArray(raw.concGainAddRows)?raw.concGainAddRows.map(row=>({value:clampInt(row?.value,0,999,0),turns:clampInt(row?.turns,1,99,4),fresh:Boolean(row?.fresh)})).filter(row=>row.value>0):[],
     carryInCards: Array.isArray(raw.carryInCards) ? raw.carryInCards.map((item = {}) => ({
       id: item.id || uuid(),
@@ -1335,7 +1337,7 @@ function renderCarryInCards() {
     if(!state.scenario.misuzuEnabled||selected===MISUZU_OPTION)select.append(option(MISUZU_OPTION,'ねえ、言っちゃうよ。美鈴固有',selected===MISUZU_OPTION));
     available.forEach(card => select.append(option(card.id, card.name, card.id === selected)));
   };
-  if(state.scenario.misuzuEnabled){const row=document.createElement('div');row.className='carry-in-item';const select=document.createElement('select');appendOptions(select,MISUZU_OPTION);select.onchange=()=>{if(select.value===MISUZU_OPTION)return;state.scenario.misuzuEnabled=false;if(select.value===TSUBAME_OPTION)state.scenario.tsubameActivations=2;else state.scenario.carryInCards.push({id:uuid(),cardId:select.value,config:blankConfig(),usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});renderCarryInCards();recalculateAndSave();};const actions=document.createElement('div');actions.className='carry-in-actions';actions.append(button('×','small icon danger',()=>{state.scenario.misuzuEnabled=false;renderCarryInCards();recalculateAndSave();}));row.append(select,actions);list.append(row);}
+  if(state.scenario.misuzuEnabled){const row=document.createElement('div');row.className='carry-in-item';const select=document.createElement('select');appendOptions(select,MISUZU_OPTION);select.onchange=()=>{if(select.value===MISUZU_OPTION)return;state.scenario.misuzuEnabled=false;if(select.value===TSUBAME_OPTION)state.scenario.tsubameActivations=2;else state.scenario.carryInCards.push({id:uuid(),cardId:select.value,config:blankConfig(),usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});renderCarryInCards();recalculateAndSave();};const actions=document.createElement('div');actions.className='carry-in-actions';actions.append(button('×','small icon danger',()=>{state.scenario.misuzuEnabled=false;renderCarryInCards();recalculateAndSave();}));const enhancement=document.createElement('label');enhancement.className='carry-turn check';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=state.scenario.misuzuPitemEnhanced===true;toggle.onchange=()=>{state.scenario.misuzuPitemEnhanced=toggle.checked;recalculateAndSave();};enhancement.append(toggle,'Pアイテム強化');row.append(select,actions,enhancement);list.append(row);}
   if (state.scenario.tsubameActivations) {
     const row = document.createElement('div');
     row.className = 'carry-in-item';
@@ -2118,7 +2120,7 @@ function simulateRoute(route) {
       state.externalOrder.filter((id) => id !== 'natsuya').forEach((id) => applyExternalEffect(id, calc, card, events));
       applyExternalEffect('natsuya', calc, card, events);
       card.effects.forEach((effect) => applyEffect(calc, card, effect, events, upgraded, '', true));
-      if(itemReady){addConcentration(calc,events,2,'夏の足音');addConcScoreBuff(calc,.05,1);events.push('夏の足音 集中強化 +5%（1ターン）');}
+      if(itemReady){addConcentration(calc,events,state.scenario.misuzuPitemEnhanced?3:2,'夏の足音');addConcScoreBuff(calc,.05,1);events.push('夏の足音 集中強化 +5%（1ターン）');}
       scheduleReservedEffects(reservedQueue, card, remaining, upgraded, route.turns.length);
       applyKyakkou(calc, card, events);
       cards.push({
