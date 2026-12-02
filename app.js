@@ -14,6 +14,7 @@ const EFFECT_TYPES = [
   { value: 'superGood', label: '絶好調ターン増減' },
   { value: 'paramBoost', label: 'パラメ増加%+' },
   { value: 'concGainBoost', label: '集中増加%+' },
+  { value: 'concGainAdd', label: '集中増加量追加' },
   { value: 'concScoreBoost', label: '集中強化%+' },
 ];
 
@@ -145,6 +146,8 @@ function defaultScenario() {
     tenshin: { enabled: false },
     kyakkou: { enabled: false, upgradeLevel: 0, enhanced: false, national: false, count: 0 },
     tsubameActivations: 0,
+    misuzuEnabled: false,
+    concGainAddRows: [],
     carryInCards: [],
   };
 }
@@ -439,6 +442,8 @@ function normalizeScenario(raw = {}) {
     lj: { ...defaults.lj, ...(raw.lj ?? {}) },
     ljPitem: { ...defaults.ljPitem, ...(raw.ljPitem ?? {}) },
     tsubameActivations: clampInt(raw.tsubameActivations, 0, 2, 0),
+    misuzuEnabled: Boolean(raw.misuzuEnabled),
+    concGainAddRows: Array.isArray(raw.concGainAddRows)?raw.concGainAddRows.map(row=>({value:clampInt(row?.value,0,999,0),turns:clampInt(row?.turns,1,99,4),fresh:Boolean(row?.fresh)})).filter(row=>row.value>0):[],
     carryInCards: Array.isArray(raw.carryInCards) ? raw.carryInCards.map((item = {}) => ({
       id: item.id || uuid(),
       cardId: String(item.cardId || ''),
@@ -737,6 +742,11 @@ function loadSavedData() {
   }
 }
 
+function renderConcGainAddRows() {
+  const list=$('conc-gain-add-list');if(!list)return;list.replaceChildren();
+  state.scenario.concGainAddRows??=[];
+  state.scenario.concGainAddRows.forEach((row,i)=>{const line=document.createElement('div');line.className='buff-input-row';const label=document.createElement('span');label.textContent='追加量';const value=document.createElement('input');value.type='number';value.min='0';value.max='999';value.value=row.value;value.setAttribute('aria-label','集中増加量追加');const turns=document.createElement('input');turns.type='number';turns.min='1';turns.max='99';turns.value=row.turns;turns.setAttribute('aria-label','残りターン');const duration=document.createElement('label');duration.className='buff-duration';duration.append('ターン',turns);const fresh=document.createElement('input');fresh.type='checkbox';fresh.checked=row.fresh;const fl=document.createElement('label');fl.className='buff-fresh';fl.append(fresh,'同ターン付与');const change=()=>{row.value=clampInt(value.value,0,999,0);row.turns=clampInt(turns.value,1,99,4);row.fresh=fresh.checked;recalculateAndSave();};value.onchange=turns.onchange=fresh.onchange=change;const wrap=document.createElement('div');wrap.className='stack';line.append(label,value,duration,fl);wrap.append(line,button('×','small danger',()=>{state.scenario.concGainAddRows.splice(i,1);renderConcGainAddRows();recalculateAndSave();}));list.append(wrap);});
+}
 function applyScenarioToInputs() {
   const s = state.scenario;
   const values = {
@@ -1301,6 +1311,7 @@ function isHachikuCard(card) {
 }
 
 const TSUBAME_OPTION = 'character:unbalanced-tsubame';
+const MISUZU_OPTION = 'character:misuzu';
 function renderCarryInCards() {
   const list = $('carry-in-list');
   list.textContent = '';
@@ -1308,8 +1319,10 @@ function renderCarryInCards() {
   const appendOptions = (select, selected) => {
     if (!state.scenario.tsubameActivations || selected === TSUBAME_OPTION)
       select.append(option(TSUBAME_OPTION, 'アンバランス燕固有', selected === TSUBAME_OPTION));
+    if(!state.scenario.misuzuEnabled||selected===MISUZU_OPTION)select.append(option(MISUZU_OPTION,'ねえ、言っちゃうよ。美鈴固有',selected===MISUZU_OPTION));
     available.forEach(card => select.append(option(card.id, card.name, card.id === selected)));
   };
+  if(state.scenario.misuzuEnabled){const row=document.createElement('div');row.className='carry-in-item';const select=document.createElement('select');appendOptions(select,MISUZU_OPTION);select.onchange=()=>{if(select.value===MISUZU_OPTION)return;state.scenario.misuzuEnabled=false;if(select.value===TSUBAME_OPTION)state.scenario.tsubameActivations=2;else state.scenario.carryInCards.push({id:uuid(),cardId:select.value,config:blankConfig(),usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});renderCarryInCards();recalculateAndSave();};const actions=document.createElement('div');actions.className='carry-in-actions';actions.append(button('×','small icon danger',()=>{state.scenario.misuzuEnabled=false;renderCarryInCards();recalculateAndSave();}));row.append(select,actions);list.append(row);}
   if (state.scenario.tsubameActivations) {
     const row = document.createElement('div');
     row.className = 'carry-in-item';
@@ -1318,6 +1331,7 @@ function renderCarryInCards() {
     select.addEventListener('change', () => {
       if (select.value === TSUBAME_OPTION) return;
       state.scenario.tsubameActivations = 0;
+      if(select.value===MISUZU_OPTION){state.scenario.misuzuEnabled=true;renderCarryInCards();recalculateAndSave();return;}
       state.scenario.carryInCards.push({id:uuid(), cardId:select.value, upgraded:false, config:blankConfig(), usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});
       renderCarryInCards(); recalculateAndSave();
     });
@@ -1342,7 +1356,7 @@ function renderCarryInCards() {
     row.append(select, actions, label);
     list.append(row);
   }
-  if (!state.scenario.tsubameActivations && !state.scenario.carryInCards.some(entry => entry.cardId !== 'route-drink:macchiato')) {
+  if (!state.scenario.misuzuEnabled && !state.scenario.tsubameActivations && !state.scenario.carryInCards.some(entry => entry.cardId !== 'route-drink:macchiato')) {
     const empty = document.createElement('p');
     empty.className = 'muted';
     empty.textContent = '設定なし';
@@ -1367,6 +1381,7 @@ function renderCarryInCards() {
     select.addEventListener('change', () => {
       const entry = currentEntry();
       if (!entry) return;
+      if(select.value===MISUZU_OPTION){state.scenario.carryInCards=state.scenario.carryInCards.filter(item=>item.id!==entry.id);state.scenario.misuzuEnabled=true;renderCarryInCards();recalculateAndSave();return;}
       if (select.value === TSUBAME_OPTION) {
         state.scenario.carryInCards = state.scenario.carryInCards.filter(item => item.id !== entry.id);
         state.scenario.tsubameActivations = 2;
@@ -1482,6 +1497,7 @@ function renderCarryInCards() {
 }
 
 function addCarryInCard() {
+  if(state.scenario.tsubameActivations&&!state.scenario.misuzuEnabled){state.scenario.misuzuEnabled=true;renderCarryInCards();recalculateAndSave();return;}
   if (!state.scenario.tsubameActivations) {
     state.scenario.tsubameActivations = 2;
     renderCarryInCards(); recalculateAndSave(); return;
@@ -1802,6 +1818,7 @@ function buildCalcState() {
     concGainBoostFresh: Boolean(s.concGainBoostFresh),
     concScoreBoost: concScoreBuffs.reduce((sum, buff) => sum + buff.value, 0),
     concScoreBuffs,
+    concGainAddBuffs: initialGainAdd(s.concGainAddRows),
     turnMultiplier: 1,
     superGood: s.superGood,
     superGoodTurns: 0,
@@ -1869,7 +1886,8 @@ function addScore(calc, events, base, options = {}) {
 }
 
 function addConcentration(calc, events, rawValue, source) {
-  const boosted = ceilScore(rawValue * (1 + calc.concGainBoost));
+  const extra=rawValue>0?(calc.concGainAddBuffs??[]).reduce((sum,b)=>sum+b.value,0):0;
+  const boosted = ceilScore((rawValue+extra) * (1 + calc.concGainBoost));
   const before = calc.concentration;
   calc.concentration += boosted;
   if (calc.concentration !== before) events.push(`${source} 集中 ${fmt(before, 2)} → ${fmt(calc.concentration, 2)}`);
@@ -1946,6 +1964,9 @@ function applyEffect(calc, card, rawEffect, events, upgraded = false, sourceSuff
       else calc.paramBoost += value / 100;
       events.push(`${source} パラメータ上昇量増加 ${signed(value, '%')} → ${fmt(currentParamBoost(calc) * 100, 2)}%`);
       break;
+    case 'concGainAdd':
+      gainAdd(calc,value,clampInt(effect.duration,1,99,4));
+      events.push(`${source} 集中増加量追加 ${signed(value,'')}（${effect.duration??4}ターン）`);break;
     case 'concGainBoost':
       calc.concGainBoost += value / 100;
       events.push(`${source} 集中増加量増加 ${signed(value, '%')} → ${fmt(calc.concGainBoost * 100, 2)}%`);
@@ -2078,10 +2099,13 @@ function simulateRoute(route) {
       if (card.unconfigured) warnings.push(`${card.name}: 追加強化が未設定です。`);
       const beforeScore = calc.score;
       const events = [];
-      card.preEffects.forEach((effect) => applyEffect(calc, { ...card, name: '使用時効果' }, effect, events, upgraded, '', true));
+      let paid=false;
+      card.preEffects.forEach((effect)=>{const before={good:calc.good,concentration:calc.concentration,superGoodTurns:calc.superGoodTurns};applyEffect(calc,{...card,name:'使用時効果'},effect,events,upgraded,'',true);if(effect.count!==0&&effect.value<0&&(calc.good<before.good||calc.concentration<before.concentration||calc.superGoodTurns<before.superGoodTurns))paid=true;});
+      const itemReady=state.scenario.misuzuEnabled&&paid&&calc.concentration>=13;
       state.externalOrder.filter((id) => id !== 'natsuya').forEach((id) => applyExternalEffect(id, calc, card, events));
       applyExternalEffect('natsuya', calc, card, events);
       card.effects.forEach((effect) => applyEffect(calc, card, effect, events, upgraded, '', true));
+      if(itemReady){addConcentration(calc,events,2,'夏の足音');addConcScoreBuff(calc,.05,1);events.push('夏の足音 集中強化 +5%（1ターン）');}
       scheduleReservedEffects(reservedQueue, card, remaining, upgraded, route.turns.length);
       applyKyakkou(calc, card, events);
       cards.push({
@@ -2111,7 +2135,7 @@ function simulateRoute(route) {
     if (state.scenario.tenshin.enabled && calc.concentration >= 3) {
       addConcentration(calc, endEvents, 2, '天真爛漫');
     }
-    endConcScoreBuffTurn(calc);
+    endConcScoreBuffTurn(calc);ageGainAdd(calc);
     if (!calc.superGoodFresh) calc.superGoodTurns = Math.max(0, calc.superGoodTurns - 1);
     calc.superGoodFresh = false;
     calc.timedParamBoosts = calc.timedParamBoosts.filter(buff => {
@@ -2397,6 +2421,7 @@ function renderAll() {
   renderCardEditor();
   renderExternalOrder();
   renderCarryInCards();
+  renderConcGainAddRows();
   renderScenePresets();
   recalculate();
   renderRoutes();
@@ -2405,6 +2430,7 @@ function renderAll() {
 }
 
 function bindEvents() {
+  $('add-conc-gain-add').addEventListener('click',()=>{state.scenario.concGainAddRows.push({value:1,turns:4,fresh:false});renderConcGainAddRows();recalculateAndSave();});
   let selectOnClick = null;
   const selectableInput = target => target instanceof HTMLInputElement
     && (target.type === 'number' || target.id === 'route-name') && !target.disabled && !target.readOnly;
@@ -2643,6 +2669,9 @@ function shareConcScoreBuffPeriods(buffs) {
     if (buff.fresh && agingDurations.has(buff.remaining)) buff.ageThisTurn = true;
   }
 }
+function gainAdd(calc,value,duration,fresh=true){const buffs=calc.concGainAddBuffs;const same=buffs.find(b=>b.fresh===fresh&&b.remaining===duration);if(same)same.value+=value;else buffs.push({value,remaining:duration,fresh});shareConcScoreBuffPeriods(buffs);}
+function initialGainAdd(rows){const calc={concGainAddBuffs:[]};for(const row of rows??[])if(row.value>0)gainAdd(calc,row.value,row.turns,row.fresh);return calc.concGainAddBuffs;}
+function ageGainAdd(calc){for(const b of calc.concGainAddBuffs){if(!b.fresh||b.ageThisTurn)b.remaining--;delete b.ageThisTurn;b.fresh=false;}calc.concGainAddBuffs=calc.concGainAddBuffs.filter(b=>b.remaining>0);}
 function addConcScoreBuff(calc, value, duration) {
   const sameTurn = calc.concScoreBuffs.find(buff => buff.fresh && buff.remaining === duration);
   if (sameTurn) sameTurn.value += value;
