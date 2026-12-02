@@ -41,14 +41,14 @@
   const scene=document.querySelector('.screen-grid.scene');
   const basic=$('remaining-turns').closest('.fields');
   const buffs=basic.querySelector('.buff-inputs');
-  const concentration=buffs.querySelector('.conc-score-inputs');
+  const concentration=$('initial-conc-score-boost').closest('.conc-score-inputs');
   const multipliers=$('vo-multiplier').closest('.fields');
   const external=$('external-order');
   const carry=$('carry-in-list');
   const sceneLayout=node('div','review-scene-layout');
   function section(title,cls,...children){const box=node('section','review-section '+cls);const h=node('h2','',title);box.append(h,...children);return box;}
   const initial=section('初期値','review-initial',basic);
-  const boost=section('増加量増加','review-increases',buffs);
+  const boost=section('増加量増加・追加','review-increases',buffs);
   const conc=section('集中強化','review-concentration',concentration);
   const multi=section('ターン倍率','review-multipliers',multipliers);
   const ext=section('外部効果・脚光','review-external',external);
