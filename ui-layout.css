@@ -381,3 +381,12 @@ body.review-layout { font-family:"IBM Plex Sans JP","BIZ UDPGothic",Meiryo,sans-
 @media(max-width:360px) {
   .review-layout #card-library { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Concentration gain additions use the existing increase rows, not the concentration-score panel. */
+.review-layout .conc-gain-add-group { display:grid; gap:4px; }
+.review-layout #conc-gain-add-list { display:grid; gap:8px; }
+.review-layout #conc-gain-add-list:empty { display:none; }
+.review-layout #add-conc-gain-add { justify-self:start; }
+.review-layout .conc-gain-add-actions { grid-column:1 / -1; display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+.review-layout .conc-gain-add-actions .buff-fresh { display:flex; align-items:center; }
+.review-layout .conc-gain-add-actions button { flex:none; }
