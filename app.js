@@ -2780,7 +2780,7 @@ function renderKyakkouSettings(list) {
 function applyKyakkou(calc, card, events, goodBefore) {
   const setting = state.scenario.kyakkou;
   if (!setting.enabled || !['active', 'mental'].includes(card.kind)) return;
-  if (goodBefore > 20) return;
+  if (goodBefore > 20 && calc.good > 20) return;
   calc.kyakkouCount += 1;
 
   if (calc.kyakkouCount < 2) return;
