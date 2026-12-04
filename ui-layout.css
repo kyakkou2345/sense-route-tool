@@ -390,3 +390,14 @@ body.review-layout { font-family:"IBM Plex Sans JP","BIZ UDPGothic",Meiryo,sans-
 .review-layout .conc-gain-add-actions { grid-column:1 / -1; display:flex; align-items:center; justify-content:flex-end; gap:8px; }
 .review-layout .conc-gain-add-actions .buff-fresh { display:flex; align-items:center; }
 .review-layout .conc-gain-add-actions button { flex:none; }
+
+/* Only the new carry-in parameter boost controls. */
+.review-layout .search-timed-param{grid-column:1/-1;display:grid;gap:6px;min-width:0;margin-top:-6px}
+.review-layout #timed-param-boost-list{display:grid;gap:8px}
+.review-layout #timed-param-boost-list:empty{display:none}
+.review-layout #add-timed-param-boost{justify-self:start}
+.review-layout .search-timed-param-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:12px}
+.review-layout .search-timed-param-row .buff-percent,.review-layout .search-timed-param-row .buff-duration{display:flex;align-items:center;gap:4px}
+.review-layout .search-timed-param-row .review-number{width:62px}
+.review-layout .search-timed-param-row .check{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.review-layout .search-timed-param-row input[type=checkbox]{height:auto}
