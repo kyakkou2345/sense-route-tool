@@ -398,7 +398,7 @@ function scenarioFromV1(inputs = {}, memo = '') {
 }
 
 function normalizeTimedParamBoostRows(raw = {}) {
-  return (Array.isArray(raw.timedParamBoostRows)?raw.timedParamBoostRows:[]).slice(0,99).map(row=>({percent:clampInt(row?.percent,0,9999,10),turns:clampInt(row?.turns,1,99,1),fresh:row?.fresh===true}));
+  return (Array.isArray(raw.timedParamBoostRows)?raw.timedParamBoostRows:[]).slice(0,99).map(row=>{const source=['senburi','boost'].includes(row?.source)?row.source:'custom';return {source,percent:source==='senburi'?10:source==='boost'?30:clampInt(row?.percent,0,9999,10),turns:clampInt(row?.turns,1,99,1),fresh:row?.fresh===true};});
 }
 function normalizeScenario(raw = {}) {
   const defaults = defaultScenario();
@@ -773,16 +773,20 @@ function renderTimedParamBoostRows() {
     const line=document.createElement('div');line.className='search-timed-param-row';
     const amount=document.createElement('label');amount.className='buff-percent';
     const percent=document.createElement('input');percent.type='number';percent.min='0';percent.max='9999';percent.step='1';percent.value=row.percent;percent.setAttribute('aria-label','時限パラメータ増加%');amount.append(percent,'%');
+    if(row.source!=='custom'){percent.disabled=true;amount.replaceChildren(document.createTextNode(row.source==='senburi'?'センブリ +10%':'ブエキ +30%'));}
     const duration=document.createElement('label');duration.className='buff-duration';
     const turns=document.createElement('input');turns.type='number';turns.min='1';turns.max='99';turns.step='1';turns.value=row.turns;turns.setAttribute('aria-label','時限パラメータ増加の残りターン');duration.append(turns,'ターン');
     const fresh=document.createElement('input');fresh.type='checkbox';fresh.checked=row.fresh;
     const check=document.createElement('label');check.className='check';check.append(fresh,'同ターン付与');
-    const change=()=>{const rows=normalizeTimedParamBoostRows(state.scenario);rows[i]={percent:clampInt(percent.value,0,9999,10),turns:clampInt(turns.value,1,99,1),fresh:fresh.checked};state.scenario.timedParamBoostRows=rows;recalculateAndSave();};
+    const change=()=>{const rows=normalizeTimedParamBoostRows(state.scenario);rows[i]={source:row.source,percent:row.source==='custom'?clampInt(percent.value,0,9999,10):row.percent,turns:clampInt(turns.value,1,99,1),fresh:fresh.checked};state.scenario.timedParamBoostRows=rows;recalculateAndSave();};
     percent.onchange=turns.onchange=fresh.onchange=change;
     const remove=button('×','small icon danger',()=>{const rows=normalizeTimedParamBoostRows(state.scenario);rows.splice(i,1);state.scenario.timedParamBoostRows=rows;renderTimedParamBoostRows();recalculateAndSave();});remove.setAttribute('aria-label','時限パラメータ増加を削除');
     line.append(amount,duration,check,remove);list.append(line);
   });
-  $('add-timed-param-boost').onclick=()=>{const rows=normalizeTimedParamBoostRows(state.scenario);if(rows.length>=99)return;rows.push({percent:10,turns:3,fresh:false});state.scenario.timedParamBoostRows=rows;renderTimedParamBoostRows();recalculateAndSave();};
+  for(const [id,source,percent,turns] of [['add-timed-param-senburi','senburi',10,5],['add-timed-param-extract','boost',30,3],['add-timed-param-boost','custom',10,3]]){
+    const control=$(id);if(!control)continue;
+    control.onclick=()=>{const rows=normalizeTimedParamBoostRows(state.scenario);if(rows.length>=99)return;rows.push({source,percent,turns,fresh:false});state.scenario.timedParamBoostRows=rows;renderTimedParamBoostRows();recalculateAndSave();};
+  }
 }
 function applyScenarioToInputs() {
   renderTimedParamBoostRows();
