@@ -639,7 +639,7 @@
               <label>初期集中<input id="initial-concentration" type="number" step="1" value="125"></label>
               <label>初期好調<input id="initial-good" type="number" step="1" value="74"></label>
               <label>パラメータ上昇量増加%<input id="initial-param-boost" type="number" step="1" value="60"></label>
-              <div class="search-timed-param"><div id="timed-param-boost-list"></div><button type="button" class="small" id="add-timed-param-boost">＋残りターン付き追加</button></div>
+              <div class="search-timed-param"><div id="timed-param-boost-list"></div><div class="timed-param-add-buttons" style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="small" id="add-timed-param-senburi">＋センブリ</button><button type="button" class="small" id="add-timed-param-extract">＋ブエキ</button><button type="button" class="small" id="add-timed-param-boost">＋任意倍率</button></div></div>
               <div class="buff-inputs">
                 <div class="buff-input-row"><span>集中増加量</span><label class="buff-percent"><input aria-label="集中増加量増加%" id="initial-conc-gain-boost" type="number" step="5" value="50"><span>%</span></label><label class="buff-duration"><span>ターン</span><input aria-label="集中増加量増加の残りターン" id="conc-gain-boost-turns" type="number" min="0" max="99" step="1" value="1"></label><label class="buff-fresh"><input id="conc-gain-boost-fresh" type="checkbox">同ターン付与</label></div>
                 <div class="conc-gain-add-group"><div id="conc-gain-add-list"></div><button id="add-conc-gain-add" class="small" type="button">＋追加</button></div>
@@ -784,7 +784,7 @@
   <script src="./route-card-model.js?v=ddb67d4d04a9"></script>
   <script src="./route-card-editor.js?v=ea06d3e8f623"></script>
   <script src="./card-library-preset.js?v=misuzu1"></script>
-  <script src="./app.js?v=timed-merge1"></script>
+  <script src="./app.js?v=timed-source1"></script>
   <script src="./anomaly.js?v=6e0df6622546"></script>
   <script src="./fusion-engine.js?v=521ab2c55eb9"></script>
   <script src="./integration.js?v=2fa826bd7c34"></script>
