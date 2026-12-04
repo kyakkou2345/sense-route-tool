@@ -2157,6 +2157,7 @@ function simulateRoute(route) {
       const upgraded = false;
       if (card.unconfigured) warnings.push(`${card.name}: 追加強化が未設定です。`);
       const beforeScore = calc.score;
+      const goodBefore = calc.good;
       const events = [];
       let paid=false;
       card.preEffects.forEach((effect)=>{const before={good:calc.good,concentration:calc.concentration,superGoodTurns:calc.superGoodTurns};applyEffect(calc,{...card,name:'使用時効果'},effect,events,upgraded,'',true);if(effect.count!==0&&effect.value<0&&(calc.good<before.good||calc.concentration<before.concentration||calc.superGoodTurns<before.superGoodTurns))paid=true;});
@@ -2166,7 +2167,7 @@ function simulateRoute(route) {
       card.effects.forEach((effect) => applyEffect(calc, card, effect, events, upgraded, '', true));
       if(itemReady){addConcentration(calc,events,state.scenario.misuzuPitemEnhanced?3:2,'夏の足音');addConcScoreBuff(calc,.05,1);events.push('夏の足音 集中強化 +5%（1ターン）');}
       scheduleReservedEffects(reservedQueue, card, remaining, upgraded, route.turns.length);
-      applyKyakkou(calc, card, events);
+      applyKyakkou(calc, card, events, goodBefore);
       cards.push({
         index: cardIndex + 1,
         name: `${card.name}${upgraded ? '（強化）' : ''}`,
@@ -2776,17 +2777,15 @@ function renderKyakkouSettings(list) {
   section.append(controls); list.append(section);
 }
 
-function applyKyakkou(calc, card, events) {
+function applyKyakkou(calc, card, events, goodBefore) {
   const setting = state.scenario.kyakkou;
   if (!setting.enabled || !['active', 'mental'].includes(card.kind)) return;
-  if (calc.good > 20) {
-
-    return;
-  }
+  if (goodBefore > 20) return;
   calc.kyakkouCount += 1;
 
   if (calc.kyakkouCount < 2) return;
   calc.kyakkouCount = 0;
+  if (calc.good > 20) return;
   const level = setting.upgradeLevel ?? (setting.enhanced ? 1 : 0);
   const hits = setting.national ? 2 : 1;
   for (let i = 0; i < hits; i++) {
