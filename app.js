@@ -1832,6 +1832,23 @@ function deleteRoute() {
   recalculateAndSave(true);
 }
 
+function initialTimedParamBoosts(s) {
+  const buffs=normalizeTimedParamBoostRows(s).filter(row=>row.percent>0).map(row=>({value:row.percent/100,remaining:row.turns,fresh:row.fresh}));
+  shareConcScoreBuffPeriods(buffs);
+  return buffs;
+}
+function addTimedParamBoost(calc,value,duration) {
+  calc.timedParamBoosts.push({value,remaining:duration,fresh:true});
+  shareConcScoreBuffPeriods(calc.timedParamBoosts);
+}
+function endTimedParamBoostTurn(calc) {
+  calc.timedParamBoosts=calc.timedParamBoosts.filter(buff=>{
+    if(!buff.fresh||buff.ageThisTurn)buff.remaining--;
+    delete buff.ageThisTurn;
+    buff.fresh=false;
+    return buff.remaining>0;
+  });
+}
 function buildCalcState() {
   const s = state.scenario;
   const timedConcGainBoost = s.concGainBoostTurns > 0 ? s.concGainBoost / 100 : 0;
@@ -1861,7 +1878,7 @@ function buildCalcState() {
     superGood: s.superGood,
     superGoodTurns: 0,
     superGoodFresh: false,
-    timedParamBoosts: normalizeTimedParamBoostRows(s).filter(row=>row.percent>0).map(row=>({value:row.percent/100,remaining:row.turns,fresh:row.fresh})),
+    timedParamBoosts: initialTimedParamBoosts(s),
     score: 0,
     natsuyaRemaining: Math.max(1, Math.floor(s.natsuya.remaining)),
     kyakkouCount: s.kyakkou.count,
@@ -1998,7 +2015,7 @@ function applyEffect(calc, card, rawEffect, events, upgraded = false, sourceSuff
       break;
     }
     case 'paramBoost':
-      if (effect.duration > 0) calc.timedParamBoosts.push({ value: value / 100, remaining: effect.duration, fresh: true });
+      if (effect.duration > 0) addTimedParamBoost(calc,value / 100,effect.duration);
       else calc.paramBoost += value / 100;
       events.push(`${source} パラメータ上昇量増加 ${signed(value, '%')} → ${fmt(currentParamBoost(calc) * 100, 2)}%`);
       break;
@@ -2176,11 +2193,7 @@ function simulateRoute(route) {
     endConcScoreBuffTurn(calc);ageGainAdd(calc);
     if (!calc.superGoodFresh) calc.superGoodTurns = Math.max(0, calc.superGoodTurns - 1);
     calc.superGoodFresh = false;
-    calc.timedParamBoosts = calc.timedParamBoosts.filter(buff => {
-      if (!buff.fresh) buff.remaining--;
-      buff.fresh = false;
-      return buff.remaining > 0;
-    });
+    endTimedParamBoostTurn(calc);
     const goodBeforeEnd = calc.good;
     if (!calc.goodFresh) calc.good = Math.max(0, calc.good - 1);
     endInitialGainBoostTurn(calc);
