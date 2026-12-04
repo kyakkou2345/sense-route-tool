@@ -98,7 +98,7 @@
     if(Object.keys(d).some(k=>!['scenario','routes','cards','externalOrder','cardDefaultsRevision'].includes(k))) fail();
     if(d.scenario.misuzuEnabled!=null&&typeof d.scenario.misuzuEnabled!=='boolean')fail();
     if(d.scenario.misuzuPitemEnhanced!=null&&typeof d.scenario.misuzuPitemEnhanced!=='boolean')fail();
-    if(d.scenario.timedParamBoostRows!=null){if(!arr(d.scenario.timedParamBoostRows,99))fail();for(const row of d.scenario.timedParamBoostRows){if(!obj(row)||!int(row.percent,0,9999)||!int(row.turns,1,99)||typeof row.fresh!=='boolean')fail();}}
+    if(d.scenario.timedParamBoostRows!=null){if(!arr(d.scenario.timedParamBoostRows,99))fail();for(const row of d.scenario.timedParamBoostRows){if(!obj(row)||!int(row.percent,0,9999)||!int(row.turns,1,99)||typeof row.fresh!=='boolean')fail();if(row.source!=null&&(!['custom','senburi','boost'].includes(row.source)||(row.source==='senburi'&&row.percent!==10)||(row.source==='boost'&&row.percent!==30)))fail();}}
     if(d.scenario.concGainAddRows!=null){if(!arr(d.scenario.concGainAddRows,99))fail();for(const row of d.scenario.concGainAddRows){if(!obj(row)||!int(row.value,0,999)||!int(row.turns,1,99)||typeof row.fresh!=='boolean')fail();}}
     const cards=new Map();
     for(const c of d.cards) {
