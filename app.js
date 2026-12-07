@@ -303,7 +303,7 @@ function normalizeCards(rawCards) {
 }
 
 function addReservedCardDefaults(cards) {
-  const names = new Set(['破竹の勢い', '魅惑のパフォーマンス', '成就']);
+  const names = new Set(['破竹の勢い', '魅惑のパフォーマンス', '成就','楽観的','深呼吸']);
   makeDefaultCards().filter((card) => names.has(card.name)).forEach((card) => {
     if (!cards.some((existing) => existing.name === card.name)) cards.push(card);
   });
@@ -1982,6 +1982,14 @@ function addGood(calc, events, value, source, direct) {
   }
 }
 
+function applyCardBody(calc, card, events, upgraded = false, goodBefore = calc.good, concBefore = calc.concentration) {
+  for (const effect of card.effects) {
+    if (card.id === 'route-card:楽観的' && effect.type === 'concentration' && goodBefore <= 0) continue;
+    if (card.id === 'route-card:深呼吸' && effect.type === 'good' && concBefore < 3) continue;
+    applyEffect(calc, card, effect, events, upgraded, '', true);
+  }
+}
+
 function applyEffect(calc, card, rawEffect, events, upgraded = false, sourceSuffix = '', direct = false) {
   const effect = resolveEffect(rawEffect, upgraded);
   if (effect.count === 0) return;
@@ -2158,13 +2166,14 @@ function simulateRoute(route) {
       if (card.unconfigured) warnings.push(`${card.name}: 追加強化が未設定です。`);
       const beforeScore = calc.score;
       const goodBefore = calc.good;
+      const concBefore = calc.concentration;
       const events = [];
       let paid=false;
       card.preEffects.forEach((effect)=>{const before={good:calc.good,concentration:calc.concentration,superGoodTurns:calc.superGoodTurns};applyEffect(calc,{...card,name:'使用時効果'},effect,events,upgraded,'',true);if(effect.count!==0&&effect.value<0&&(calc.good<before.good||calc.concentration<before.concentration||calc.superGoodTurns<before.superGoodTurns))paid=true;});
       const itemReady=state.scenario.misuzuEnabled&&paid&&calc.concentration>=13;
       state.externalOrder.filter((id) => id !== 'natsuya').forEach((id) => applyExternalEffect(id, calc, card, events));
       applyExternalEffect('natsuya', calc, card, events);
-      card.effects.forEach((effect) => applyEffect(calc, card, effect, events, upgraded, '', true));
+      applyCardBody(calc, card, events, upgraded, goodBefore, concBefore);
       if(itemReady){addConcentration(calc,events,state.scenario.misuzuPitemEnhanced?3:2,'夏の足音');addConcScoreBuff(calc,.05,1);events.push('夏の足音 集中強化 +5%（1ターン）');}
       scheduleReservedEffects(reservedQueue, card, remaining, upgraded, route.turns.length);
       applyKyakkou(calc, card, events, goodBefore);
