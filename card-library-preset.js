@@ -1849,6 +1849,340 @@ const INITIAL_CARD_DEFINITIONS = {
   ]
 };
 
+// Additional repeatable mental cards.
+INITIAL_CARD_DEFINITIONS.cards.push(...[
+  {
+    "id": "route-card:楽観的",
+    "name": "楽観的",
+    "kind": "mental",
+    "ljReaction": true,
+    "preEffects": [],
+    "effects": [
+      {
+        "id": "route-card:楽観的:good",
+        "type": "good",
+        "value": 3,
+        "count": 1,
+        "concRate": 1,
+        "goodRate": 1
+      },
+      {
+        "id": "route-card:楽観的:conc",
+        "type": "concentration",
+        "value": 1,
+        "count": 1,
+        "concRate": 1,
+        "goodRate": 1
+      }
+    ],
+    "reservedEffects": [],
+    "variants": {
+      "plus": [
+        {
+          "effectId": "route-card:楽観的:good",
+          "field": "value",
+          "mode": "set",
+          "value": 4
+        }
+      ],
+      "customs": [
+        {
+          "id": "conc0-good1",
+          "name": "好調5",
+          "patches": [
+            {
+              "effectId": "route-card:楽観的:good",
+              "field": "value",
+              "mode": "set",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "id": "conc0-good2",
+          "name": "好調6",
+          "patches": [
+            {
+              "effectId": "route-card:楽観的:good",
+              "field": "value",
+              "mode": "set",
+              "value": 6
+            }
+          ]
+        },
+        {
+          "id": "conc0-good3",
+          "name": "好調8",
+          "patches": [
+            {
+              "effectId": "route-card:楽観的:good",
+              "field": "value",
+              "mode": "set",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "id": "conc1-good0",
+          "name": "集中2",
+          "patches": [
+            {
+              "effectId": "route-card:楽観的:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "id": "conc1-good1",
+          "name": "集中2・好調5",
+          "patches": [
+            {
+              "effectId": "route-card:楽観的:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 2
+            },
+            {
+              "effectId": "route-card:楽観的:good",
+              "field": "value",
+              "mode": "set",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "id": "conc1-good2",
+          "name": "集中2・好調6",
+          "patches": [
+            {
+              "effectId": "route-card:楽観的:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 2
+            },
+            {
+              "effectId": "route-card:楽観的:good",
+              "field": "value",
+              "mode": "set",
+              "value": 6
+            }
+          ]
+        },
+        {
+          "id": "conc2-good0",
+          "name": "集中3",
+          "patches": [
+            {
+              "effectId": "route-card:楽観的:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "id": "conc2-good1",
+          "name": "集中3・好調5",
+          "patches": [
+            {
+              "effectId": "route-card:楽観的:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 3
+            },
+            {
+              "effectId": "route-card:楽観的:good",
+              "field": "value",
+              "mode": "set",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "id": "conc3-good0",
+          "name": "集中5",
+          "patches": [
+            {
+              "effectId": "route-card:楽観的:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 5
+            }
+          ]
+        }
+      ],
+      "enhancements": []
+    }
+  },
+  {
+    "id": "route-card:深呼吸",
+    "name": "深呼吸",
+    "kind": "mental",
+    "ljReaction": true,
+    "preEffects": [],
+    "effects": [
+      {
+        "id": "route-card:深呼吸:conc",
+        "type": "concentration",
+        "value": 2,
+        "count": 1,
+        "concRate": 1,
+        "goodRate": 1
+      },
+      {
+        "id": "route-card:深呼吸:good",
+        "type": "good",
+        "value": 3,
+        "count": 1,
+        "concRate": 1,
+        "goodRate": 1
+      }
+    ],
+    "reservedEffects": [],
+    "variants": {
+      "plus": [
+        {
+          "effectId": "route-card:深呼吸:conc",
+          "field": "value",
+          "mode": "set",
+          "value": 3
+        }
+      ],
+      "customs": [
+        {
+          "id": "conc0-good1",
+          "name": "好調4",
+          "patches": [
+            {
+              "effectId": "route-card:深呼吸:good",
+              "field": "value",
+              "mode": "set",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "id": "conc0-good2",
+          "name": "好調5",
+          "patches": [
+            {
+              "effectId": "route-card:深呼吸:good",
+              "field": "value",
+              "mode": "set",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "id": "conc0-good3",
+          "name": "好調7",
+          "patches": [
+            {
+              "effectId": "route-card:深呼吸:good",
+              "field": "value",
+              "mode": "set",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "id": "conc1-good0",
+          "name": "集中4",
+          "patches": [
+            {
+              "effectId": "route-card:深呼吸:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "id": "conc1-good1",
+          "name": "集中4・好調4",
+          "patches": [
+            {
+              "effectId": "route-card:深呼吸:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 4
+            },
+            {
+              "effectId": "route-card:深呼吸:good",
+              "field": "value",
+              "mode": "set",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "id": "conc1-good2",
+          "name": "集中4・好調5",
+          "patches": [
+            {
+              "effectId": "route-card:深呼吸:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 4
+            },
+            {
+              "effectId": "route-card:深呼吸:good",
+              "field": "value",
+              "mode": "set",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "id": "conc2-good0",
+          "name": "集中5",
+          "patches": [
+            {
+              "effectId": "route-card:深呼吸:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "id": "conc2-good1",
+          "name": "集中5・好調4",
+          "patches": [
+            {
+              "effectId": "route-card:深呼吸:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 5
+            },
+            {
+              "effectId": "route-card:深呼吸:good",
+              "field": "value",
+              "mode": "set",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "id": "conc3-good0",
+          "name": "集中7",
+          "patches": [
+            {
+              "effectId": "route-card:深呼吸:conc",
+              "field": "value",
+              "mode": "set",
+              "value": 7
+            }
+          ]
+        }
+      ],
+      "enhancements": []
+    }
+  }
+]);
+
 const INITIAL_TOOL_DEFAULTS = {
   "scenario": {
     "previousScore": 340565,
