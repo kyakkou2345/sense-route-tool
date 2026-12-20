@@ -96,6 +96,7 @@
     const d=x.d;
     if(!obj(d.scenario)||!int(d.scenario.remainingTurns,1,10)||!int(d.cardDefaultsRevision,0,999)||!arr(d.routes,30)||d.routes.length===0||!arr(d.cards,100)||!arr(d.externalOrder,10)) fail();
     if(Object.keys(d).some(k=>!['scenario','routes','cards','externalOrder','cardDefaultsRevision'].includes(k))) fail();
+    if(d.scenario.sumikaPitem!=null){const p=d.scenario.sumikaPitem;if(!obj(p)||typeof p.enabled!=='boolean'||!int(p.count,0,1))fail();}
     if(d.scenario.misuzuEnabled!=null&&typeof d.scenario.misuzuEnabled!=='boolean')fail();
     if(d.scenario.misuzuPitemEnhanced!=null&&typeof d.scenario.misuzuPitemEnhanced!=='boolean')fail();
     if(d.scenario.timedParamBoostRows!=null){if(!arr(d.scenario.timedParamBoostRows,99))fail();for(const row of d.scenario.timedParamBoostRows){if(!obj(row)||!int(row.percent,0,9999)||!int(row.turns,1,99)||typeof row.fresh!=='boolean')fail();if(row.source!=null&&(!['custom','senburi','boost'].includes(row.source)||(row.source==='senburi'&&row.percent!==10)||(row.source==='boost'&&row.percent!==30)))fail();}}

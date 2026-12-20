@@ -146,6 +146,7 @@ function defaultScenario() {
     ljPitem: { enabled: true, activeRemaining: 1, uses: 1, concGainBoost: 25 },
     tenshin: { enabled: false },
     kyakkou: { enabled: false, upgradeLevel: 0, enhanced: false, national: false, count: 0 },
+    sumikaPitem: { enabled: false, count: 0 },
     tsubameActivations: 0,
     misuzuEnabled: false,
     misuzuPitemEnhanced: false,
@@ -447,6 +448,10 @@ function normalizeScenario(raw = {}) {
     natsuya: { ...defaults.natsuya, ...(raw.natsuya ?? {}) },
     lj: { ...defaults.lj, ...(raw.lj ?? {}) },
     ljPitem: { ...defaults.ljPitem, ...(raw.ljPitem ?? {}) },
+    sumikaPitem: {
+      enabled: raw.sumikaPitem?.enabled === true,
+      count: clampInt(raw.sumikaPitem?.count, 0, 1, 0),
+    },
     tsubameActivations: clampInt(raw.tsubameActivations, 0, 2, 0),
     misuzuEnabled: Boolean(raw.misuzuEnabled),
     misuzuPitemEnhanced: raw.misuzuPitemEnhanced === true,
@@ -1353,6 +1358,7 @@ function isHachikuCard(card) {
 }
 
 const TSUBAME_OPTION = 'character:unbalanced-tsubame';
+const SUMIKA_OPTION = 'character:sakura-sumika';
 const MISUZU_OPTION = 'character:misuzu';
 function renderCarryInCards() {
   const list = $('carry-in-list');
@@ -1362,9 +1368,33 @@ function renderCarryInCards() {
     if (!state.scenario.tsubameActivations || selected === TSUBAME_OPTION)
       select.append(option(TSUBAME_OPTION, 'アンバランス燕固有', selected === TSUBAME_OPTION));
     if(!state.scenario.misuzuEnabled||selected===MISUZU_OPTION)select.append(option(MISUZU_OPTION,'ねえ、言っちゃうよ。美鈴固有',selected===MISUZU_OPTION));
+    if (!state.scenario.sumikaPitem.enabled || selected === SUMIKA_OPTION)
+      select.append(option(SUMIKA_OPTION, '桜清夏固有（Pっち）', selected === SUMIKA_OPTION));
     available.forEach(card => select.append(option(card.id, card.name, card.id === selected)));
   };
-  if(state.scenario.misuzuEnabled){const row=document.createElement('div');row.className='carry-in-item';const select=document.createElement('select');appendOptions(select,MISUZU_OPTION);select.onchange=()=>{if(select.value===MISUZU_OPTION)return;state.scenario.misuzuEnabled=false;if(select.value===TSUBAME_OPTION)state.scenario.tsubameActivations=2;else state.scenario.carryInCards.push({id:uuid(),cardId:select.value,config:blankConfig(),usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});renderCarryInCards();recalculateAndSave();};const actions=document.createElement('div');actions.className='carry-in-actions';actions.append(button('×','small icon danger',()=>{state.scenario.misuzuEnabled=false;renderCarryInCards();recalculateAndSave();}));const enhancement=document.createElement('label');enhancement.className='carry-turn check';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=state.scenario.misuzuPitemEnhanced===true;toggle.onchange=()=>{state.scenario.misuzuPitemEnhanced=toggle.checked;recalculateAndSave();};enhancement.append(toggle,'Pアイテム強化');row.append(select,actions,enhancement);list.append(row);}
+  if(state.scenario.misuzuEnabled){const row=document.createElement('div');row.className='carry-in-item';const select=document.createElement('select');appendOptions(select,MISUZU_OPTION);select.onchange=()=>{if(select.value===MISUZU_OPTION)return;state.scenario.misuzuEnabled=false;if(select.value===TSUBAME_OPTION)state.scenario.tsubameActivations=2;else if(select.value===SUMIKA_OPTION)state.scenario.sumikaPitem={enabled:true,count:0};else state.scenario.carryInCards.push({id:uuid(),cardId:select.value,config:blankConfig(),usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});renderCarryInCards();recalculateAndSave();};const actions=document.createElement('div');actions.className='carry-in-actions';actions.append(button('×','small icon danger',()=>{state.scenario.misuzuEnabled=false;renderCarryInCards();recalculateAndSave();}));const enhancement=document.createElement('label');enhancement.className='carry-turn check';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=state.scenario.misuzuPitemEnhanced===true;toggle.onchange=()=>{state.scenario.misuzuPitemEnhanced=toggle.checked;recalculateAndSave();};enhancement.append(toggle,'Pアイテム強化');row.append(select,actions,enhancement);list.append(row);}
+  if (state.scenario.sumikaPitem.enabled) {
+    const row = document.createElement('div'); row.className = 'carry-in-item';
+    const select = document.createElement('select'); appendOptions(select, SUMIKA_OPTION);
+    select.addEventListener('change', () => {
+      if (select.value === SUMIKA_OPTION) return;
+      state.scenario.sumikaPitem = {enabled:false, count:0};
+      if (select.value === TSUBAME_OPTION) state.scenario.tsubameActivations = 2;
+      else if (select.value === MISUZU_OPTION) state.scenario.misuzuEnabled = true;
+      else state.scenario.carryInCards.push({id:uuid(), cardId:select.value, upgraded:false, config:blankConfig(), usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});
+      renderCarryInCards(); recalculateAndSave();
+    });
+    const actions = document.createElement('div'); actions.className = 'carry-in-actions';
+    actions.append(button('×', 'small icon danger', () => {
+      state.scenario.sumikaPitem = {enabled:false, count:0};
+      renderCarryInCards(); recalculateAndSave();
+    }));
+    const label = document.createElement('label'); label.className = 'carry-turn'; label.textContent = '発動まで';
+    const count = document.createElement('select'); count.setAttribute('aria-label', 'Pっち発動まで');
+    count.append(option('0', 'あと2回', state.scenario.sumikaPitem.count === 0), option('1', 'あと1回', state.scenario.sumikaPitem.count === 1));
+    count.addEventListener('change', () => { state.scenario.sumikaPitem.count = Number(count.value); recalculateAndSave(); });
+    label.append(count); row.append(select, actions, label); list.append(row);
+  }
   if (state.scenario.tsubameActivations) {
     const row = document.createElement('div');
     row.className = 'carry-in-item';
@@ -1373,6 +1403,7 @@ function renderCarryInCards() {
     select.addEventListener('change', () => {
       if (select.value === TSUBAME_OPTION) return;
       state.scenario.tsubameActivations = 0;
+      if (select.value === SUMIKA_OPTION) {state.scenario.sumikaPitem={enabled:true,count:0};renderCarryInCards();recalculateAndSave();return;}
       if(select.value===MISUZU_OPTION){state.scenario.misuzuEnabled=true;renderCarryInCards();recalculateAndSave();return;}
       state.scenario.carryInCards.push({id:uuid(), cardId:select.value, upgraded:false, config:blankConfig(), usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});
       renderCarryInCards(); recalculateAndSave();
@@ -1398,7 +1429,7 @@ function renderCarryInCards() {
     row.append(select, actions, label);
     list.append(row);
   }
-  if (!state.scenario.misuzuEnabled && !state.scenario.tsubameActivations && !state.scenario.carryInCards.some(entry => entry.cardId !== 'route-drink:macchiato')) {
+  if (!state.scenario.sumikaPitem.enabled && !state.scenario.misuzuEnabled && !state.scenario.tsubameActivations && !state.scenario.carryInCards.some(entry => entry.cardId !== 'route-drink:macchiato')) {
     const empty = document.createElement('p');
     empty.className = 'muted';
     empty.textContent = '設定なし';
@@ -1423,6 +1454,11 @@ function renderCarryInCards() {
     select.addEventListener('change', () => {
       const entry = currentEntry();
       if (!entry) return;
+      if (select.value === SUMIKA_OPTION) {
+        state.scenario.carryInCards = state.scenario.carryInCards.filter(item=>item.id!==entry.id);
+        state.scenario.sumikaPitem={enabled:true,count:0};
+        renderCarryInCards(); recalculateAndSave(); return;
+      }
       if(select.value===MISUZU_OPTION){state.scenario.carryInCards=state.scenario.carryInCards.filter(item=>item.id!==entry.id);state.scenario.misuzuEnabled=true;renderCarryInCards();recalculateAndSave();return;}
       if (select.value === TSUBAME_OPTION) {
         state.scenario.carryInCards = state.scenario.carryInCards.filter(item => item.id !== entry.id);
@@ -1546,6 +1582,7 @@ function addCarryInCard() {
   }
   const card = state.cards.find((item) => item.id !== 'route-drink:macchiato' && (item.reservedEffects.length > 0 || item.endTurnEffects?.length > 0));
   if (!card) {
+    if (!state.scenario.sumikaPitem.enabled) {state.scenario.sumikaPitem={enabled:true,count:0};renderCarryInCards();recalculateAndSave();return;}
     setSaveStatus('予約効果を持つカードがありません');
     return;
   }
@@ -1886,6 +1923,7 @@ function buildCalcState() {
     score: 0,
     natsuyaRemaining: Math.max(1, Math.floor(s.natsuya.remaining)),
     kyakkouCount: s.kyakkou.count,
+    sumikaPitemCount: s.sumikaPitem?.count ?? 0,
     tsubameRemaining: clampInt(s.tsubameActivations,0,2,0),
   };
 }
@@ -2154,6 +2192,7 @@ function simulateRoute(route) {
       concentration: calc.concentration,
       good: calc.good,
       kyakkouCount: calc.kyakkouCount,
+      sumikaPitemCount: calc.sumikaPitemCount,
     };
     const cards = [];
     turn.cardIds.forEach((cardId, cardIndex) => {
@@ -2171,6 +2210,7 @@ function simulateRoute(route) {
       let paid=false;
       card.preEffects.forEach((effect)=>{const before={good:calc.good,concentration:calc.concentration,superGoodTurns:calc.superGoodTurns};applyEffect(calc,{...card,name:'使用時効果'},effect,events,upgraded,'',true);if(effect.count!==0&&effect.value<0&&(calc.good<before.good||calc.concentration<before.concentration||calc.superGoodTurns<before.superGoodTurns))paid=true;});
       const itemReady=state.scenario.misuzuEnabled&&paid&&calc.concentration>=13;
+      applySumikaPitem(calc, card, events);
       state.externalOrder.filter((id) => id !== 'natsuya').forEach((id) => applyExternalEffect(id, calc, card, events));
       applyExternalEffect('natsuya', calc, card, events);
       applyCardBody(calc, card, events, upgraded, goodBefore, concBefore);
@@ -2190,6 +2230,7 @@ function simulateRoute(route) {
         concScoreBoost: calc.concScoreBoost,
         concScoreBuffs: structuredClone(calc.concScoreBuffs),
         kyakkouCount: calc.kyakkouCount,
+        sumikaPitemCount: calc.sumikaPitemCount,
         events,
       });
     });
@@ -2226,6 +2267,7 @@ function simulateRoute(route) {
       endEvents,
       endState: {
         kyakkouCount: calc.kyakkouCount,
+        sumikaPitemCount: calc.sumikaPitemCount,
         concentration: calc.concentration,
         good: calc.good,
         goodBeforeEnd,
@@ -2245,6 +2287,7 @@ function simulateRoute(route) {
     totalScore: calc.score,
     finalState: {
       kyakkouCount: calc.kyakkouCount,
+      sumikaPitemCount: calc.sumikaPitemCount,
       concentration: calc.concentration,
       good: calc.good,
       paramBoost: currentParamBoost(calc),
@@ -2784,6 +2827,19 @@ function renderKyakkouSettings(list) {
   count.addEventListener('change', () => { state.scenario.kyakkou.count = Number(count.value); recalculateAndSave(); });
   label.append(count); controls.append(label);
   section.append(controls); list.append(section);
+}
+
+// Pっち: count skill-card uses, not drinks or turns. Concentration threshold intentionally omitted.
+function applySumikaPitem(calc, card, events) {
+  const setting = state.scenario.sumikaPitem;
+  if (!setting?.enabled || !['active', 'mental'].includes(card.kind)) return;
+  calc.sumikaPitemCount += 1;
+  if (calc.sumikaPitemCount < 2) return;
+  calc.sumikaPitemCount = 0;
+  addGood(calc, events, 3, 'Pっち', false);
+  const before = calc.concentration;
+  calc.concentration = Math.max(0, before - 1);
+  if (before !== calc.concentration) events?.push('Pっち 集中 ' + fmt(before, 2) + ' → ' + fmt(calc.concentration, 2));
 }
 
 function applyKyakkou(calc, card, events, goodBefore) {
