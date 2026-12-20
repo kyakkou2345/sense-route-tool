@@ -2210,8 +2210,8 @@ function simulateRoute(route) {
       let paid=false;
       card.preEffects.forEach((effect)=>{const before={good:calc.good,concentration:calc.concentration,superGoodTurns:calc.superGoodTurns};applyEffect(calc,{...card,name:'使用時効果'},effect,events,upgraded,'',true);if(effect.count!==0&&effect.value<0&&(calc.good<before.good||calc.concentration<before.concentration||calc.superGoodTurns<before.superGoodTurns))paid=true;});
       const itemReady=state.scenario.misuzuEnabled&&paid&&calc.concentration>=13;
-      applySumikaPitem(calc, card, events);
       state.externalOrder.filter((id) => id !== 'natsuya').forEach((id) => applyExternalEffect(id, calc, card, events));
+      applySumikaPitem(calc, card, events);
       applyExternalEffect('natsuya', calc, card, events);
       applyCardBody(calc, card, events, upgraded, goodBefore, concBefore);
       if(itemReady){addConcentration(calc,events,state.scenario.misuzuPitemEnhanced?3:2,'夏の足音');addConcScoreBuff(calc,.05,1);events.push('夏の足音 集中強化 +5%（1ターン）');}
