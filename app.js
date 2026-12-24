@@ -37,7 +37,7 @@ const SCENARIO_INPUT_IDS = [
   'conc-gain-boost-fresh',
   ...CONC_SCORE_SLOTS.map(slot => slot.id),
   'previous-score', 'remaining-turns', 'initial-concentration', 'initial-good', 'initial-param-boost',
-  'initial-conc-gain-boost', 'conc-gain-boost-turns', 'initial-good-gain-boost', 'good-gain-boost-turns', 'super-good',
+  'initial-conc-gain-boost', 'conc-gain-boost-turns', 'initial-good-gain-boost', 'good-gain-boost-turns', 'super-good', 'initial-super-good-turns',
   'vo-multiplier', 'da-multiplier', 'vi-multiplier', 'scenario-memo',
 ];
 
@@ -137,6 +137,7 @@ function defaultScenario() {
     concScoreBoostTurns: 1,
     concScoreBoostRows: CONC_SCORE_SLOTS.map(({ turns, fresh }) => ({ percent: 0, turns, fresh })),
     superGood: true,
+    initialSuperGoodTurns: null,
     multipliers: { vo: 4300, da: 4300, vi: 4300 },
     memo: '',
     negai: { enabled: true, concentration: 1 },
@@ -288,9 +289,9 @@ function normalizeReservedEffect(raw = {}) {
   };
 }
 
-function normalizeCards(rawCards) {
+function normalizeCards(rawCards, addGamu = true) {
   if (!Array.isArray(rawCards) || rawCards.length === 0) return makeDefaultCards();
-  return rawCards.map((raw = {}) => ({
+  const normalized = rawCards.map((raw = {}) => ({
     ...raw,
     id: raw.id || uuid(),
     name: raw.name || '無名カード',
@@ -301,6 +302,8 @@ function normalizeCards(rawCards) {
     reservedEffects: Array.isArray(raw.reservedEffects) ? raw.reservedEffects.map(normalizeReservedEffect) : [],
     ...(Array.isArray(raw.endTurnEffects) ? { endTurnEffects: raw.endTurnEffects.map(normalizeEffect) } : {}),
   }));
+  for (const card of addGamu ? GAMU_ROUTE_CARDS : []) if (!normalized.some(c => c.id === card.id)) normalized.push(structuredClone(card));
+  return normalized;
 }
 
 function addReservedCardDefaults(cards) {
@@ -364,6 +367,7 @@ function scenarioFromV1(inputs = {}, memo = '') {
     concScoreBoost: number(inputs['initial-conc-score-boost'], defaults.concScoreBoost),
     concScoreBoostTurns: clampInt(inputs['conc-score-boost-turns'], 0, 99, 1),
     superGood: inputs['super-good'] ?? defaults.superGood,
+    initialSuperGoodTurns: inputs['initial-super-good-turns'] ?? null,
     multipliers: { vo: legacyMultiplier, da: legacyMultiplier, vi: legacyMultiplier },
     memo,
     negai: {
@@ -425,6 +429,7 @@ function normalizeScenario(raw = {}) {
     concScoreBoost: normalizeConcScoreRows(raw)[0].percent,
     concScoreBoostTurns: normalizeConcScoreRows(raw)[0].turns,
     superGood: raw.superGood ?? defaults.superGood,
+    initialSuperGoodTurns: raw.initialSuperGoodTurns == null || raw.initialSuperGoodTurns === '' ? null : clampInt(raw.initialSuperGoodTurns, 0, 99, 0),
     multipliers: {
       vo: number(raw.multipliers?.vo, defaults.multipliers.vo),
       da: number(raw.multipliers?.da, defaults.multipliers.da),
@@ -503,7 +508,7 @@ function readSavedData(data) {
   if (!Number.isFinite(Number(data.version)) || Number(data.version) < 4) cards = addReservedCardDefaults(cards);
   if (Number(data.version) >= 2 && data.scenario) {
     const scenario = normalizeScenario(data.scenario);
-    const setCards = data.setCards?.length ? normalizeCards(data.setCards) : [];
+    const setCards = data.setCards?.length ? normalizeCards(data.setCards, false) : [];
     const routes = normalizeRoutes(data.routes, [...cards, ...setCards], scenario.remainingTurns);
     const scenePresets = normalizeScenePresets(data.scenePresets);
     return {
@@ -561,6 +566,7 @@ function legacyInputs() {
     })),
     'turn-multiplier': s.multipliers.vo,
     'super-good': s.superGood,
+    'initial-super-good-turns': s.initialSuperGoodTurns ?? '',
     'negai-enabled': s.negai.enabled,
     'negai-conc': s.negai.concentration,
     'entertainment-enabled': s.entertainment.enabled,
@@ -810,6 +816,7 @@ function applyScenarioToInputs() {
     'good-gain-boost-fresh': s.goodGainBoostFresh,
     ...concScoreInputValues(s),
     'super-good': s.superGood,
+    'initial-super-good-turns': s.initialSuperGoodTurns ?? '',
     'vo-multiplier': s.multipliers.vo,
     'da-multiplier': s.multipliers.da,
     'vi-multiplier': s.multipliers.vi,
@@ -859,6 +866,7 @@ function readScenarioFromInputs() {
     goodGainBoostFresh: $('good-gain-boost-fresh').checked,
     concScoreBoostRows: readConcScoreInputs(),
     superGood: $('super-good').checked,
+    initialSuperGoodTurns: $('initial-super-good-turns').value === '' ? null : clampInt($('initial-super-good-turns').value,0,99,0),
     multipliers: {
       vo: number($('vo-multiplier').value),
       da: number($('da-multiplier').value),
@@ -1916,8 +1924,8 @@ function buildCalcState() {
     concScoreBuffs,
     concGainAddBuffs: initialGainAdd(s.concGainAddRows),
     turnMultiplier: 1,
-    superGood: s.superGood,
-    superGoodTurns: 0,
+    superGood: s.initialSuperGoodTurns == null && s.superGood,
+    superGoodTurns: s.initialSuperGoodTurns ?? 0,
     superGoodFresh: false,
     timedParamBoosts: initialTimedParamBoosts(s),
     score: 0,
@@ -2020,8 +2028,10 @@ function addGood(calc, events, value, source, direct) {
   }
 }
 
-function applyCardBody(calc, card, events, upgraded = false, goodBefore = calc.good, concBefore = calc.concentration) {
+function applyCardBody(calc, card, events, upgraded = false, goodBefore = calc.good, concBefore = calc.concentration, superGoodBefore = calc.superGoodTurns) {
   for (const effect of card.effects) {
+    const threshold = effect.superGoodMinBefore ?? (card.id === 'route-card:かましちゃえ♪' && effect.type === 'goodScore' ? 5 : null);
+    if (threshold != null && superGoodBefore < threshold) { events?.push(card.name + '：使用前の絶好調' + threshold + '未満につき加点なし'); continue; }
     if (card.id === 'route-card:楽観的' && effect.type === 'concentration' && goodBefore <= 0) continue;
     if (card.id === 'route-card:深呼吸' && effect.type === 'good' && concBefore < 3) continue;
     applyEffect(calc, card, effect, events, upgraded, '', true);
@@ -2206,6 +2216,7 @@ function simulateRoute(route) {
       const beforeScore = calc.score;
       const goodBefore = calc.good;
       const concBefore = calc.concentration;
+      const superGoodBefore = calc.superGoodTurns;
       const events = [];
       let paid=false;
       card.preEffects.forEach((effect)=>{const before={good:calc.good,concentration:calc.concentration,superGoodTurns:calc.superGoodTurns};applyEffect(calc,{...card,name:'使用時効果'},effect,events,upgraded,'',true);if(effect.count!==0&&effect.value<0&&(calc.good<before.good||calc.concentration<before.concentration||calc.superGoodTurns<before.superGoodTurns))paid=true;});
@@ -2213,7 +2224,7 @@ function simulateRoute(route) {
       state.externalOrder.filter((id) => id !== 'natsuya').forEach((id) => applyExternalEffect(id, calc, card, events));
       applySumikaPitem(calc, card, events);
       applyExternalEffect('natsuya', calc, card, events);
-      applyCardBody(calc, card, events, upgraded, goodBefore, concBefore);
+      applyCardBody(calc, card, events, upgraded, goodBefore, concBefore, superGoodBefore);
       if(itemReady){addConcentration(calc,events,state.scenario.misuzuPitemEnhanced?3:2,'夏の足音');addConcScoreBuff(calc,.05,1);events.push('夏の足音 集中強化 +5%（1ターン）');}
       scheduleReservedEffects(reservedQueue, card, remaining, upgraded, route.turns.length);
       applyKyakkou(calc, card, events, goodBefore);

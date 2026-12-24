@@ -2503,6 +2503,112 @@ const INITIAL_TOOL_DEFAULTS = {
   }
 };
 
+// Additional analytical card definitions.
+const GAMU_ROUTE_CARDS = [
+  {
+    "id": "route-card:かましちゃえ♪",
+    "name": "かましちゃえ♪",
+    "kind": "active",
+    "ljReaction": true,
+    "oneTime": false,
+    "preEffects": [],
+    "effects": [
+      {
+        "id": "route-card:かましちゃえ♪:good",
+        "type": "good",
+        "value": 2,
+        "count": 1,
+        "concRate": 1,
+        "goodRate": 1
+      },
+      {
+        "id": "route-card:かましちゃえ♪:superGood",
+        "type": "superGood",
+        "value": 1,
+        "count": 1,
+        "concRate": 1,
+        "goodRate": 1
+      },
+      {
+        "id": "route-card:かましちゃえ♪:goodScore",
+        "type": "goodScore",
+        "value": 350,
+        "count": 1,
+        "concRate": 1,
+        "goodRate": 1,
+        "superGoodMinBefore": 5
+      }
+    ],
+    "reservedEffects": [],
+    "endTurnEffects": [],
+    "variants": {
+      "plus": [
+        {
+          "effectId": "route-card:かましちゃえ♪:good",
+          "field": "value",
+          "mode": "set",
+          "value": 3
+        },
+        {
+          "effectId": "route-card:かましちゃえ♪:superGood",
+          "field": "value",
+          "mode": "set",
+          "value": 2
+        }
+      ],
+      "customs": [],
+      "enhancements": []
+    }
+  },
+  {
+    "id": "route-card:エキサイト",
+    "name": "エキサイト",
+    "kind": "active",
+    "ljReaction": true,
+    "oneTime": true,
+    "preEffects": [],
+    "effects": [
+      {
+        "id": "route-card:エキサイト:score",
+        "type": "score",
+        "value": 6,
+        "count": 1,
+        "concRate": 1,
+        "goodRate": 1
+      },
+      {
+        "id": "route-card:エキサイト:superGood",
+        "type": "superGood",
+        "value": 3,
+        "count": 1,
+        "concRate": 1,
+        "goodRate": 1
+      }
+    ],
+    "reservedEffects": [],
+    "endTurnEffects": [],
+    "variants": {
+      "plus": [
+        {
+          "effectId": "route-card:エキサイト:score",
+          "field": "value",
+          "mode": "set",
+          "value": 10
+        },
+        {
+          "effectId": "route-card:エキサイト:superGood",
+          "field": "value",
+          "mode": "set",
+          "value": 4
+        }
+      ],
+      "customs": [],
+      "enhancements": []
+    }
+  }
+];
+for (const card of GAMU_ROUTE_CARDS) if (!INITIAL_CARD_DEFINITIONS.cards.some(c => c.id === card.id)) INITIAL_CARD_DEFINITIONS.cards.push(card);
+
 // One-time correction of the six approved built-in settings; other edits stay intact.
 function applyApprovedCardDefaults(data, includeDefaults = true) {
   if (Number(data.cardDefaultsRevision ?? 0) >= 1) return data;
