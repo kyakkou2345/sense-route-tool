@@ -19,7 +19,7 @@
   const sceneFields = el('div', undefined, 'fields anomaly-settings');
   sceneFields.id = 'anomaly-scene-fields';
   $('initial-concentration').closest('.fields').prepend(sceneFields);
-  const senseFields = [$('initial-concentration').parentElement, $('initial-good').parentElement, document.querySelector('.buff-inputs'), $('super-good').parentElement];
+  const senseFields = [$('initial-concentration').parentElement, $('initial-good').parentElement, document.querySelector('.buff-inputs'), $('initial-super-good-turns').parentElement];
   const passivePanel = $('external-order').closest('section');
   const passive = el('div', undefined, 'stack'); passive.id = 'anomaly-passive';
   passivePanel.append(passive);
@@ -33,7 +33,7 @@
       title.replaceChildren(sense, description);
     }
     senseFields.forEach(n => n.hidden = isAnomaly());
-    if (isFusion()) [$('initial-concentration'), $('initial-good'), $('super-good')].forEach(n => n.parentElement.hidden = false);
+    if (isFusion()) [$('initial-concentration'), $('initial-good'), $('initial-super-good-turns')].forEach(n => n.parentElement.hidden = false);
     EFFECT_TYPES.splice(0, EFFECT_TYPES.length, ...senseEffectTypes, ...(isAnomaly() ? FusionEngine.TYPES : []));
     sceneFields.hidden = !isAnomaly();
     passivePanel.hidden = isAnomaly();

@@ -638,6 +638,7 @@
               <label>これまでのスコア<input id="previous-score" type="number" min="0" step="1" value="0"></label>
               <label>初期集中<input id="initial-concentration" type="number" step="1" value="125"></label>
               <label>初期好調<input id="initial-good" type="number" step="1" value="74"></label>
+              <label>初期絶好調<input id="initial-super-good-turns" type="number" min="0" max="99" step="1" value="0"></label>
               <label>パラメータ上昇量増加%<input id="initial-param-boost" type="number" step="1" value="60"></label>
               <div class="search-timed-param"><div id="timed-param-boost-list"></div><div class="timed-param-add-buttons" style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="small" id="add-timed-param-senburi">＋センブリ</button><button type="button" class="small" id="add-timed-param-extract">＋ブエキ</button><button type="button" class="small" id="add-timed-param-boost">＋任意倍率</button></div></div>
               <div class="buff-inputs">
@@ -653,8 +654,6 @@
                   <label class="conc-score-slot"><span>残り3ターン（同ターン付与）</span><span class="conc-score-percent"><input aria-label="集中強化・残り3ターン（同ターン付与）の%" id="initial-conc-score-boost-3-fresh" type="number" min="0" step="5" value="0"><span>%</span></span></label>
                 </fieldset>
               </div>
-              <label class="check"><input id="super-good" type="checkbox" checked>絶好調として計算</label>
-              <label>初期絶好調（ターン）<input id="initial-super-good-turns" type="number" min="0" max="99" step="1" placeholder="空欄：従来の固定判定"></label>
             </div>
             <h3>ターン倍率</h3>
             <div class="fields compact">
@@ -785,10 +784,10 @@
   <script src="./route-card-model.js?v=ddb67d4d04a9"></script>
   <script src="./route-card-editor.js?v=ea06d3e8f623"></script>
   <script src="./card-library-preset.js?v=gamu1"></script>
-  <script src="./app.js?v=gamu1"></script>
+  <script src="./app.js?v=supergood-ui3"></script>
   <script src="./anomaly.js?v=6e0df6622546"></script>
   <script src="./fusion-engine.js?v=521ab2c55eb9"></script>
-  <script src="./integration.js?v=2fa826bd7c34"></script>
+  <script src="./integration.js?v=supergood-ui3-2fa826bd7c34"></script>
   <script src="./route-tools.js?v=6eb9e1149c88"></script>
   <script src="./route-drag.js?v=ee9458ac9f17"></script>
   <script src="./route-help.js?v=bf18aec22b98"></script>

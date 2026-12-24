@@ -37,7 +37,7 @@ const SCENARIO_INPUT_IDS = [
   'conc-gain-boost-fresh',
   ...CONC_SCORE_SLOTS.map(slot => slot.id),
   'previous-score', 'remaining-turns', 'initial-concentration', 'initial-good', 'initial-param-boost',
-  'initial-conc-gain-boost', 'conc-gain-boost-turns', 'initial-good-gain-boost', 'good-gain-boost-turns', 'super-good', 'initial-super-good-turns',
+  'initial-conc-gain-boost', 'conc-gain-boost-turns', 'initial-good-gain-boost', 'good-gain-boost-turns', 'initial-super-good-turns',
   'vo-multiplier', 'da-multiplier', 'vi-multiplier', 'scenario-memo',
 ];
 
@@ -136,8 +136,7 @@ function defaultScenario() {
     concScoreBoost: 0,
     concScoreBoostTurns: 1,
     concScoreBoostRows: CONC_SCORE_SLOTS.map(({ turns, fresh }) => ({ percent: 0, turns, fresh })),
-    superGood: true,
-    initialSuperGoodTurns: null,
+    initialSuperGoodTurns: 0,
     multipliers: { vo: 4300, da: 4300, vi: 4300 },
     memo: '',
     negai: { enabled: true, concentration: 1 },
@@ -366,8 +365,7 @@ function scenarioFromV1(inputs = {}, memo = '') {
     goodGainBoostFresh: Boolean(inputs['good-gain-boost-fresh']),
     concScoreBoost: number(inputs['initial-conc-score-boost'], defaults.concScoreBoost),
     concScoreBoostTurns: clampInt(inputs['conc-score-boost-turns'], 0, 99, 1),
-    superGood: inputs['super-good'] ?? defaults.superGood,
-    initialSuperGoodTurns: inputs['initial-super-good-turns'] ?? null,
+    initialSuperGoodTurns: clampInt(inputs['initial-super-good-turns'],0,99,0),
     multipliers: { vo: legacyMultiplier, da: legacyMultiplier, vi: legacyMultiplier },
     memo,
     negai: {
@@ -428,8 +426,7 @@ function normalizeScenario(raw = {}) {
     concScoreBoostRows: normalizeConcScoreRows(raw),
     concScoreBoost: normalizeConcScoreRows(raw)[0].percent,
     concScoreBoostTurns: normalizeConcScoreRows(raw)[0].turns,
-    superGood: raw.superGood ?? defaults.superGood,
-    initialSuperGoodTurns: raw.initialSuperGoodTurns == null || raw.initialSuperGoodTurns === '' ? null : clampInt(raw.initialSuperGoodTurns, 0, 99, 0),
+    initialSuperGoodTurns: clampInt(raw.initialSuperGoodTurns, 0, 99, 0),
     multipliers: {
       vo: number(raw.multipliers?.vo, defaults.multipliers.vo),
       da: number(raw.multipliers?.da, defaults.multipliers.da),
@@ -565,8 +562,7 @@ function legacyInputs() {
       return [['initial-conc-score-boost' + suffix, row.percent], ['conc-score-boost-turns' + suffix, row.turns], ['conc-score-boost-fresh' + suffix, row.fresh]];
     })),
     'turn-multiplier': s.multipliers.vo,
-    'super-good': s.superGood,
-    'initial-super-good-turns': s.initialSuperGoodTurns ?? '',
+    'initial-super-good-turns': s.initialSuperGoodTurns ?? 0,
     'negai-enabled': s.negai.enabled,
     'negai-conc': s.negai.concentration,
     'entertainment-enabled': s.entertainment.enabled,
@@ -815,8 +811,7 @@ function applyScenarioToInputs() {
     'good-gain-boost-turns': s.goodGainBoostTurns,
     'good-gain-boost-fresh': s.goodGainBoostFresh,
     ...concScoreInputValues(s),
-    'super-good': s.superGood,
-    'initial-super-good-turns': s.initialSuperGoodTurns ?? '',
+    'initial-super-good-turns': s.initialSuperGoodTurns ?? 0,
     'vo-multiplier': s.multipliers.vo,
     'da-multiplier': s.multipliers.da,
     'vi-multiplier': s.multipliers.vi,
@@ -865,8 +860,7 @@ function readScenarioFromInputs() {
     goodGainBoostTurns: clampInt($('good-gain-boost-turns').value, 0, 99, 0),
     goodGainBoostFresh: $('good-gain-boost-fresh').checked,
     concScoreBoostRows: readConcScoreInputs(),
-    superGood: $('super-good').checked,
-    initialSuperGoodTurns: $('initial-super-good-turns').value === '' ? null : clampInt($('initial-super-good-turns').value,0,99,0),
+    initialSuperGoodTurns: clampInt($('initial-super-good-turns').value,0,99,0),
     multipliers: {
       vo: number($('vo-multiplier').value),
       da: number($('da-multiplier').value),
@@ -1924,7 +1918,7 @@ function buildCalcState() {
     concScoreBuffs,
     concGainAddBuffs: initialGainAdd(s.concGainAddRows),
     turnMultiplier: 1,
-    superGood: s.initialSuperGoodTurns == null && s.superGood,
+    superGood: false,
     superGoodTurns: s.initialSuperGoodTurns ?? 0,
     superGoodFresh: false,
     timedParamBoosts: initialTimedParamBoosts(s),
@@ -2602,7 +2596,11 @@ function bindEvents() {
       queueSave();
     };
     input.addEventListener('input', update);
-    input.addEventListener('change', update);
+    input.addEventListener('change', () => {
+      if (id === 'initial-super-good-turns') input.value = clampInt(input.value,0,99,0);
+      update();
+    });
+    if (id === 'initial-super-good-turns') input.addEventListener('blur', () => { input.value = clampInt(input.value,0,99,0); });
   });
 
   $('scene-preset-select').addEventListener('change', () => {
