@@ -840,6 +840,21 @@ function renderConcGainAddRows() {
     line.append(label,amount,duration,controls);list.append(line);
   });
 }
+function syncCalculatorDrinkDisplay() {
+  const s=state.scenario, count=s.carryInCards.filter(entry=>entry.cardId==='route-drink:macchiato').length;
+  const btn=$('macchiato-enabled'), remove=$('macchiato-remove'), label=$('macchiato-count');
+  if(btn){btn.dataset.count=String(count);btn.title='マキアート ×'+count;btn.setAttribute('aria-label','マキアートを追加（現在 '+count+' 本）');}
+  if(remove)remove.hidden=!count;
+  if(label){label.hidden=true;label.textContent='×'+count;}
+  const rows=normalizeTimedParamBoostRows(s);
+  for(const [id,key] of [['add-timed-param-senburi','senburi'],['add-timed-param-extract','boost']]){const b=$(id);if(b)b.dataset.count=String(rows.filter(row=>row.source===key).length);}
+  const total=$('current-param-multiplier');
+  if(total){
+    const permanent=Number(s.paramBoost||0)+(s.specialCharacter?.type==='cmTsubame'?s.specialCharacter.count*10:0);
+    const value=permanent+rows.reduce((sum,row)=>sum+row.percent,0);
+    total.textContent=(value>=0?'+':'')+value+'%';
+  }
+}
 function renderTimedParamBoostRows() {
   const list=$('timed-param-boost-list');if(!list)return;list.replaceChildren();
   normalizeTimedParamBoostRows(state.scenario).forEach((row,i)=>{
@@ -860,6 +875,11 @@ function renderTimedParamBoostRows() {
     const control=$(id);if(!control)continue;
     control.onclick=()=>{const rows=normalizeTimedParamBoostRows(state.scenario);if(rows.length>=99)return;rows.push({source,percent,turns,fresh:false});state.scenario.timedParamBoostRows=rows;renderTimedParamBoostRows();recalculateAndSave();};
   }
+  const add=$('macchiato-enabled'),remove=$('macchiato-remove');
+  const changeMacchiato=delta=>{setMacchiatoCount(state.scenario.carryInCards.filter(entry=>entry.cardId==='route-drink:macchiato').length+delta);renderCarryInCards();recalculateAndSave();};
+  if(add)add.onclick=()=>changeMacchiato(1);
+  if(remove)remove.onclick=()=>changeMacchiato(-1);
+  syncCalculatorDrinkDisplay();
 }
 function applyScenarioToInputs() {
   renderTimedParamBoostRows();
@@ -1743,6 +1763,27 @@ function renderExternalOrder() {
 
     const settings = document.createElement('div');
     settings.className = 'effect-settings';
+    if(id==='entertainment'||id==='natsuya'){
+      const summer=id==='natsuya',minimum=summer?1:0;
+      const upgrades=document.createElement('div');upgrades.className='review-external-upgrades';
+      const readLevel=()=>summer?natsuyaUpgradeLevel(state.scenario[id]):entertainmentUpgradeLevel(state.scenario[id]);
+      const checks=(summer?[2]:[1,2]).map(level=>{
+        const label=document.createElement('label');label.className='check';
+        const input=document.createElement('input');input.type='checkbox';
+        input.checked=readLevel()===level;
+        input.setAttribute('aria-label',effect.label+'の強化 '+'+'.repeat(level));
+        label.append(input,'+'.repeat(level));upgrades.append(label);
+        input.addEventListener('change',()=>{
+          const next=input.checked?level:minimum,s=state.scenario[id];s.upgradeLevel=next;
+          s.score=summer?natsuyaScore(s):entertainmentScore(s);
+          if(!summer)s.enhanced=next>0;
+          for(const [value,check] of checks)check.checked=value===next;
+          recalculateAndSave();
+        });
+        return [level,input];
+      });
+      settings.append(upgrades);
+    }
     if (id === 'entertainment') {
       const nationalLabel = document.createElement('label');
       const national = document.createElement('input');
@@ -1754,10 +1795,7 @@ function renderExternalOrder() {
       });
       nationalLabel.append(national, '国民エンタメ');
 
-      const upgrade=document.createElement('select');upgrade.setAttribute('aria-label','エンタメの強化');
-      ['未強化','+','++'].forEach((title,i)=>upgrade.append(option(String(i),title,i===entertainmentUpgradeLevel(setting))));
-      upgrade.onchange=()=>{const setting=state.scenario[id];setting.upgradeLevel=Number(upgrade.value);setting.enhanced=setting.upgradeLevel>0;setting.score=entertainmentScore(setting);recalculateAndSave();};
-      settings.append(nationalLabel,upgrade);
+      settings.append(nationalLabel);
     }
     if (id === 'natsuya') {
       const remainingLabel = document.createElement('label');
@@ -1772,10 +1810,7 @@ function renderExternalOrder() {
         recalculateAndSave();
       });
       remainingLabel.append(remaining);
-      const upgrade=document.createElement('select');upgrade.setAttribute('aria-label','夏夜の強化');
-      [1,2].forEach(i=>upgrade.append(option(String(i),'+'.repeat(i),i===natsuyaUpgradeLevel(setting))));
-      upgrade.onchange=()=>{const setting=state.scenario[id];setting.upgradeLevel=Number(upgrade.value);setting.score=natsuyaScore(setting);recalculateAndSave();};
-      settings.append(remainingLabel,upgrade);
+      settings.append(remainingLabel);
     }
     const up = button('↑', 'small icon', () => moveArrayItem(state.externalOrder, index, index - 1, renderExternalOrder));
     up.disabled = index === 0;
@@ -1791,14 +1826,9 @@ function renderExternalOrder() {
   tenshinInput.addEventListener('change', () => { state.scenario.tenshin.enabled = tenshinInput.checked; recalculateAndSave(); });
   tenshinLabel.append(tenshinInput, '天真爛漫');
   const endTurnRow = document.createElement('div'); endTurnRow.className = 'row';
-  const macchiatoLabel = document.createElement('label'); macchiatoLabel.className = 'check';
-  const macchiatoInput = document.createElement('input'); macchiatoInput.type = 'number';macchiatoInput.style.width='4.5em';macchiatoInput.min='0';macchiatoInput.max='50';macchiatoInput.setAttribute('aria-label','マキアート本数');
-  macchiatoInput.id = 'macchiato-enabled';
-  macchiatoInput.value = state.scenario.carryInCards.filter(entry => entry.cardId === 'route-drink:macchiato').length;
-  macchiatoInput.addEventListener('change', () => { macchiatoInput.value=setMacchiatoCount(clampInt(macchiatoInput.value,0,50,0)); renderCarryInCards(); recalculateAndSave(); });
-  macchiatoLabel.append('マキアート',macchiatoInput);
-  endTurnRow.append(tenshinLabel, macchiatoLabel); list.append(endTurnRow);
+  endTurnRow.append(tenshinLabel); list.append(endTurnRow);
   renderKyakkouSettings(list);
+  syncCalculatorDrinkDisplay();
 }
 
 function renderRoutes() {
@@ -2468,6 +2498,7 @@ function recalculateAndSave(renderRouteToo = false) {
 }
 
 function recalculate(renderRouteToo = false) {
+  syncCalculatorDrinkDisplay();
   latestResults = state.routes.map(simulateRoute);
   renderResults();
   if (renderRouteToo) renderRoutes();

@@ -67,17 +67,120 @@
   $('initial-conc-gain-boost').closest('.buff-input-row').querySelector(':scope > span').textContent='集中増加量増加';
   $('initial-good-gain-boost').closest('.buff-input-row').querySelector(':scope > span').textContent='好調増加量増加';
   buffs.querySelectorAll('.buff-duration').forEach(label=>label.append(label.querySelector('span')));
-  ['remaining-turns','previous-score','initial-concentration','initial-good','initial-param-boost'].forEach(id=>$(id).parentElement.classList.add('review-field-'+id));
+  const sceneIcon = (key, className='review-buff-icon') => {
+    const image=node('img',className);
+    image.src='./assets/scene-icons/'+key+(key==='starmine'?'.png':'.webp');
+    image.alt='';
+    image.decoding='async';
+    return image;
+  };
+  const headingWithIcon = (text,key) => {
+    const heading=node('span','review-buff-label');
+    if(key)heading.append(sceneIcon(key));
+    heading.append(text);
+    return heading;
+  };
+  ['remaining-turns','previous-score','initial-concentration','initial-good','initial-super-good-turns','initial-param-boost'].forEach(id=>$(id).parentElement.classList.add('review-field-'+id));
+  const mainBuffs=node('div','review-main-buffs');
+  $('initial-concentration').parentElement.before(mainBuffs);
+  for(const [id,text,key] of [
+    ['initial-concentration','集中','concentration'],
+    ['initial-good','好調','good'],
+    ['initial-super-good-turns','絶好調','super-good']
+  ]){
+    const input=$(id),label=input.parentElement;
+    label.replaceChildren(headingWithIcon(text,key),input);
+    mainBuffs.append(label);
+  }
+  conc.querySelector('h2').prepend(sceneIcon('concentration-strength'));
+  for(const [id,key] of [['initial-conc-gain-boost','concentration'],['initial-good-gain-boost','good']]){
+    const title=$(id).closest('.buff-input-row').querySelector(':scope > span');
+    title.replaceChildren(headingWithIcon(title.textContent,key));
+  }
+  for(const [id,key,name] of [['add-timed-param-senburi','senburi','センブリ'],['add-timed-param-extract','bueki','ブエキ'],['macchiato-enabled','macchiato','マキアート']]){
+    const button=$(id);button.classList.add('review-drink-add');button.title=name;button.setAttribute('aria-label',name+'を追加');button.replaceChildren(sceneIcon(key,'review-drink-image'));
+  }
+  const externalImages={
+    '願いの力':'negai','至高のエンタメ':'entertainment','夏夜':'natsuya',
+    '天真爛漫':'tenshin','マキアート':'macchiato',
+    '脚光を有効':'kyakkou','国民脚光':'national'
+  };
+  function decorateEffectToggle(label){
+    if(!label)return;
+    const name=label.textContent.trim(),key=externalImages[name];
+    if(!key)return;
+    const input=label.querySelector('input[type=checkbox]');
+    const picture=node('span','review-effect-picture');
+    picture.append(sceneIcon(key,'review-effect-image'));
+    label.classList.add('review-effect-toggle');
+    label.title=name;
+    input.setAttribute('aria-label',name);
+    label.replaceChildren(input,picture);
+  }
+  function decorateKyakkou(){
+    const panel=external.querySelector('#kyakkou-settings');
+    if(!panel)return;
+    const fields=panel.querySelector('.fields');
+    const [kyakkou,national,upgradeLabel,countLabel]=fields.querySelectorAll(':scope > label');
+    if(!countLabel)return;
+    const images=node('div','review-kyakkou-images');
+    decorateEffectToggle(national);
+    decorateEffectToggle(kyakkou);
+    const marker=node('span','review-effect-plus review-kyakkou-plus');
+    kyakkou.querySelector('.review-effect-picture').append(marker);
+    images.append(national,kyakkou);
+    const upgradeSelect=upgradeLabel.querySelector('select');
+    const upgrades=node('div','review-kyakkou-upgrades');
+    const inputs=[1,2].map(level=>{
+      const label=node('label','check');
+      const input=node('input');
+      input.type='checkbox';
+      input.setAttribute('aria-label','脚光の強化 '+ '+'.repeat(level));
+      label.append(input,'+'.repeat(level));
+      upgrades.append(label);
+      input.addEventListener('change',()=>{
+        upgradeSelect.value=input.checked?String(level):'0';
+        upgradeSelect.dispatchEvent(new Event('change',{bubbles:true}));
+      });
+      return input;
+    });
+    const sync=()=>{inputs.forEach((input,index)=>{input.checked=upgradeSelect.value===String(index+1);});const level=Number(upgradeSelect.value)||0;marker.replaceChildren(...Array.from({length:level},()=>node('span','review-upgrade-symbol','+')));marker.hidden=!level;};
+    upgradeSelect.addEventListener('change',sync);
+    sync();
+    upgradeLabel.hidden=true;
+    fields.replaceChildren(images,upgrades,countLabel,upgradeLabel);
+  }
   const externalBase=renderExternalOrder;
   renderExternalOrder=function(){
     externalBase.apply(this,arguments);
     external.querySelectorAll('.effect-order-item').forEach(row=>{
-      const name=row.querySelector('.check')?.textContent.trim()||'';
+      const toggle=row.querySelector('.check');
+      const name=toggle?.textContent.trim()||'';
+      row.classList.add('review-effect-card-row',name==='夏夜'?'review-effect-fixed':'review-effect-ordered');
+      decorateEffectToggle(toggle);
+      if(name==='至高のエンタメ'||name==='夏夜'){
+        const summer=name==='夏夜',upgrades=row.querySelector('.review-external-upgrades');
+        const marker=node('span','review-effect-plus review-external-plus');
+        toggle.querySelector('.review-effect-picture').append(marker);
+        const sync=()=>{
+          const level=summer?natsuyaUpgradeLevel(state.scenario.natsuya):entertainmentUpgradeLevel(state.scenario.entertainment);
+          marker.replaceChildren(...Array.from({length:level},()=>node('span','review-upgrade-symbol','+')));
+          marker.hidden=!level;
+        };
+        upgrades.querySelectorAll('input').forEach(input=>input.addEventListener('change',sync));
+        sync();
+      }
       row.querySelectorAll(':scope > button').forEach(button=>{
         button.hidden=button.disabled;
         button.setAttribute('aria-label',name+(button.textContent==='↑'?'を上へ':'を下へ'));
       });
     });
+    external.querySelectorAll(':scope > .row').forEach(row=>{
+      if(row.querySelector(':scope > label')?.textContent.trim()!=='天真爛漫')return;
+      row.classList.add('review-effect-end-turn');
+      row.querySelectorAll(':scope > label').forEach(decorateEffectToggle);
+    });
+    decorateKyakkou();
   };
   renderExternalOrder();
 
