@@ -121,7 +121,7 @@ function makeDefaultCards() {
 const SPECIAL_CHARACTERS = {
  shuki:'しゅきことね',tsubame:'アンバランス燕',misuzu:'水着美鈴',ed:'ED佑芽',
  gamu:'がむしゃらことね',hiro:'コントラスト広',christmas:'クリ佑芽',sumika:'桜清夏',
- roar:'Roar星南',michi:'みちなる千奈',lj:'LJ清夏',cm:'CM咲季',cmTsubame:'CM燕'
+ roar:'Roar星南',michi:'みちなる千奈',lj:'LJ清夏',cm:'CM咲季',cmTsubame:'CM燕',starmine:'スターマイン美鈴'
 };
 function normalizeSpecialCharacter(raw) {
  if(!raw||!Object.hasOwn(SPECIAL_CHARACTERS,raw.type))return null;
@@ -131,6 +131,7 @@ function normalizeSpecialCharacter(raw) {
   remaining:['roar','christmas'].includes(type)?maximum:clampInt(raw.remaining,0,maximum,type==='lj'&&!enhanced?2:maximum),passiveRemaining:clampInt(raw.passiveRemaining,0,2,2),
   doubled:raw.doubled===true,passive:raw.passive!==false,excluded:clampInt(raw.excluded,0,999,0),
   hpNeeded:clampInt(raw.hpNeeded,1,999,1),legend:raw.legend!==false,
+  ...(type==='starmine'?{starMineTurns:clampInt(raw.starMineTurns,0,4,0)}:{}),
   ljTurns:(Array.isArray(raw.ljTurns)?raw.ljTurns:[]).slice(0,3).map(x=>clampInt(x,0,5,0))};
 }
 function searchSpecialCard(id) {
@@ -1457,6 +1458,7 @@ function renderCalculatorSpecial(list){
   if(x.type==='christmas'||x.type==='lj')check('固有','passive');
   if(x.type==='lj'){check('レジェカ','legend');for(let i=0;i<3;i++){const label=document.createElement('label');label.textContent='集中増加25% 残り';const input=document.createElement('input');input.type='number';input.style.width='4.5em';input.min=0;input.max=5;input.value=x.ljTurns[i]??0;input.onchange=()=>{x.ljTurns[i]=clampInt(input.value,0,5,0);changed();};label.append(input,'ターン');controls.append(label);}}
   if(x.type==='roar'){const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.checked=scenario.roarInitialCost!==false;input.onchange=()=>{state.scenario.roarInitialCost=input.checked;recalculateAndSave();};label.append(input,'開始時コスト2倍');controls.append(label);}
+  if(x.type==='starmine')field('再行動まであと','starMineTurns',0,4,'ターン');
   if(x.type==='cmTsubame'){field('固有使用回数','count',0,2,'回');controls.append('※その他の効果は未実装');}
   if(x.type==='hiro'){
     const label=document.createElement('label');label.textContent='Pアイテム発動';
@@ -2302,6 +2304,10 @@ function simulateRoute(route) {
     const startEvents = [];
     const beforeReservedScore = calc.score;
     if(turnIndex>0&&special){
+      if(special.type==='starmine'&&special.starMineTurns>0){
+        if(turnIndex===special.starMineTurns-1)addGood(calc,startEvents,7,'朝が満たすまで',false);
+        if(turnIndex===special.starMineTurns)startEvents.push('朝が満たすまで：スキルカード使用数追加+1');
+      }
       if(special.type==='hiro'&&remaining===state.scenario.hiroTriggerRemaining)addConcentration(calc,startEvents,special.enhanced?7:5,'まだ見ぬ世界へ');
       roarCost=false;
       if(special.type==='roar'&&remaining<=(special.enhanced?5:4)&&specialRemaining>0&&roarExiled){
