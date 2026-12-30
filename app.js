@@ -62,7 +62,7 @@ function makeReservedEffect(overrides = {}) {
 }
 
 function makeDefaultCards() {
-  if (typeof INITIAL_CARD_DEFINITIONS !== 'undefined') return applyScoreCardDefaults({ cards: structuredClone(INITIAL_CARD_DEFINITIONS.cards) }).cards;
+  if (typeof INITIAL_CARD_DEFINITIONS !== 'undefined') return applyScoreCardDefaults({ cards: [...structuredClone(INITIAL_CARD_DEFINITIONS.cards),...['ed','roar','michi','cm'].map(t=>searchSpecialCard('search-character:'+t)),sleepRouteCard()] }).cards;
   const cards = [
     {
       id: uuid(), name: '存在感', kind: 'mental', ljReaction: true, preEffects: [],
@@ -118,6 +118,55 @@ function makeDefaultCards() {
 
 }
 
+const SPECIAL_CHARACTERS = {
+ shuki:'しゅきことね',tsubame:'アンバランス燕',misuzu:'水着美鈴',ed:'ED佑芽',
+ gamu:'がむしゃらことね',hiro:'コントラスト広',christmas:'クリ佑芽',sumika:'桜清夏',
+ roar:'Roar星南',michi:'みちなる千奈',lj:'LJ清夏',cm:'CM咲季',cmTsubame:'CM燕'
+};
+function normalizeSpecialCharacter(raw) {
+ if(!raw||!Object.hasOwn(SPECIAL_CHARACTERS,raw.type))return null;
+ const type=raw.type,enhanced=raw.enhanced===true;
+ const maximum={tsubame:3,gamu:2,christmas:2,roar:enhanced?5:4,lj:3,cm:3}[type]??0;
+ return {type,enhanced,loop:raw.loop===true,count:clampInt(raw.count,0,['ed','tsubame','cmTsubame'].includes(type)?2:1,0),
+  remaining:['roar','christmas'].includes(type)?maximum:clampInt(raw.remaining,0,maximum,type==='lj'&&!enhanced?2:maximum),passiveRemaining:clampInt(raw.passiveRemaining,0,2,2),
+  doubled:raw.doubled===true,passive:raw.passive!==false,excluded:clampInt(raw.excluded,0,999,0),
+  hpNeeded:clampInt(raw.hpNeeded,1,999,1),legend:raw.legend!==false,
+  ljTurns:(Array.isArray(raw.ljTurns)?raw.ljTurns:[]).slice(0,3).map(x=>clampInt(x,0,5,0))};
+}
+function searchSpecialCard(id) {
+ const data={
+  'search-character:misuzu':['波間に揺れる光','active',[['concentration',-1]],[['score',7,2]],[]],
+  'search-character:ed':['狂い咲け！','active',[],[['concentration',1]],[['concentration',3]]],
+  'search-character:roar':['獲物はあなた','active',[],[['concentration',4]],[['concentration',6]]],
+  'search-character:cm':['軽い足取り','active',[],[['score',6],['good',2]],[['score',9],['good',3]]],
+  'search-character:michi':['どきどきはそのまま','active',[['good',-2]],[['concentration',2]],[['concentration',2]]]
+ }[id];
+ if(!data)return null;
+ const [name,kind,pre,body,plus]=data;
+ const effect=(a,i)=>({id:id+':'+i,type:a[0],value:a[1],count:1,concRate:a[2]??1,goodRate:1});
+ const effects=body.map((a,i)=>effect(a,i));
+ const variants={plus:plus.map((a,i)=>({effectId:effects[i].id,field:'value',mode:'set',value:a[1]})),customs:[],enhancements:[]};
+ if(id==='search-character:cm'){
+  effects.push({...effect(['concentration',2],2),count:0});
+  for(let score=0;score<=3;score++)for(let good=0;good<=3;good++)for(let conc=0;conc<=1;conc++){
+   if(score+good+conc<1||score+good+conc>3)continue;
+   const patches=[],labels=[];
+   if(score){const value=[15,21,39][score-1];patches.push({effectId:effects[0].id,field:'value',mode:'set',value});labels.push('パラメータ'+value);}
+   if(good){const value=[4,5,7][good-1];patches.push({effectId:effects[1].id,field:'value',mode:'set',value});labels.push('好調'+value);}
+   if(conc){patches.push({effectId:effects[2].id,field:'count',mode:'set',value:1});labels.push('集中+2');}
+   variants.customs.push({id:'cm-'+score+'-'+good+'-'+conc,name:labels.join('・'),patches});
+  }
+ }
+ return {id,name,kind,preEffects:pre.map((a,i)=>effect(a,'cost'+i)),effects,reservedEffects:[],endTurnEffects:[],variants};
+}
+
+
+function sleepRouteCard(){return {id:'search-result:sleep',name:'眠気',kind:'trouble',preEffects:[],effects:[],reservedEffects:[],endTurnEffects:[],variants:{plus:[],customs:[],enhancements:[]}};}
+function calculatorSpecialLegacy(x) {
+  return { tsubameActivations:x.type==='tsubame'?x.passiveRemaining:0,
+    sumikaPitem:{enabled:x.type==='sumika',count:x.type==='sumika'?x.count:0},
+    misuzuEnabled:x.type==='misuzu',misuzuPitemEnhanced:x.type==='misuzu'&&x.enhanced };
+}
 function defaultScenario() {
   return {
     previousScore: 0,
@@ -301,7 +350,7 @@ function normalizeCards(rawCards, addGamu = true) {
     reservedEffects: Array.isArray(raw.reservedEffects) ? raw.reservedEffects.map(normalizeReservedEffect) : [],
     ...(Array.isArray(raw.endTurnEffects) ? { endTurnEffects: raw.endTurnEffects.map(normalizeEffect) } : {}),
   }));
-  for (const card of addGamu ? GAMU_ROUTE_CARDS : []) if (!normalized.some(c => c.id === card.id)) normalized.push(structuredClone(card));
+  for (const card of addGamu ? [...GAMU_ROUTE_CARDS,...['ed','roar','michi','cm'].map(t=>searchSpecialCard('search-character:'+t)),sleepRouteCard()] : []) if (!normalized.some(c => c.id === card.id)) normalized.push(structuredClone(card));
   return normalized;
 }
 
@@ -403,13 +452,27 @@ function scenarioFromV1(inputs = {}, memo = '') {
 function normalizeTimedParamBoostRows(raw = {}) {
   return (Array.isArray(raw.timedParamBoostRows)?raw.timedParamBoostRows:[]).slice(0,99).map(row=>{const source=['senburi','boost'].includes(row?.source)?row.source:'custom';return {source,percent:source==='senburi'?10:source==='boost'?30:clampInt(row?.percent,0,9999,10),turns:clampInt(row?.turns,1,99,1),fresh:row?.fresh===true};});
 }
+function entertainmentUpgradeLevel(setting={}) {
+  setting??={};
+  return clampInt(setting.upgradeLevel??(setting.enhanced===false?0:number(setting.score,4)>=6?2:setting.enhanced||number(setting.score,4)>=5?1:0),0,2,0);
+}
+function natsuyaUpgradeLevel(setting={}) {
+  setting??={};
+  return clampInt(setting.upgradeLevel??(number(setting.score,4)>=5?2:1),1,2,1);
+}
+function entertainmentScore(setting) {return 4+entertainmentUpgradeLevel(setting);}
+function natsuyaScore(setting) {return 3+natsuyaUpgradeLevel(setting);}
 function normalizeScenario(raw = {}) {
   const defaults = defaultScenario();
   const remainingTurns = clampInt(raw.remainingTurns, 1, 10, 1);
   const rawEntertainment = raw.entertainment ?? {};
+  const special=normalizeSpecialCharacter(raw.specialCharacter);
   return {
     ...defaults,
     ...raw,
+    specialCharacter:special,
+    roarInitialCost:raw.roarInitialCost!==false,
+    hiroTriggerRemaining:clampInt(raw.hiroTriggerRemaining,0,9,0)<remainingTurns?clampInt(raw.hiroTriggerRemaining,0,9,0):0,
     remainingTurns,
     previousScore: Math.max(0, Math.floor(number(raw.previousScore, 0))),
     showFinalScore: Boolean(raw.showFinalScore),
@@ -443,11 +506,12 @@ function normalizeScenario(raw = {}) {
     entertainment: {
       ...defaults.entertainment,
       ...rawEntertainment,
-      enhanced: rawEntertainment.enhanced ?? number(rawEntertainment.score, 4) >= 5,
-      score: 4,
+      upgradeLevel:entertainmentUpgradeLevel(rawEntertainment),
+      enhanced:entertainmentUpgradeLevel(rawEntertainment)>0,
+      score: entertainmentScore(rawEntertainment),
       concRate: 1,
     },
-    natsuya: { ...defaults.natsuya, ...(raw.natsuya ?? {}) },
+    natsuya: { ...defaults.natsuya, ...(raw.natsuya ?? {}),upgradeLevel:natsuyaUpgradeLevel(raw.natsuya),score:natsuyaScore(raw.natsuya) },
     lj: { ...defaults.lj, ...(raw.lj ?? {}) },
     ljPitem: { ...defaults.ljPitem, ...(raw.ljPitem ?? {}) },
     sumikaPitem: {
@@ -457,6 +521,7 @@ function normalizeScenario(raw = {}) {
     tsubameActivations: clampInt(raw.tsubameActivations, 0, 2, 0),
     misuzuEnabled: Boolean(raw.misuzuEnabled),
     misuzuPitemEnhanced: raw.misuzuPitemEnhanced === true,
+    ...(special?calculatorSpecialLegacy(special):{}),
     concGainAddRows: Array.isArray(raw.concGainAddRows)?raw.concGainAddRows.map(row=>({value:clampInt(row?.value,0,999,0),turns:clampInt(row?.turns,1,99,4),fresh:Boolean(row?.fresh)})).filter(row=>row.value>0):[],
     carryInCards: Array.isArray(raw.carryInCards) ? raw.carryInCards.map((item = {}) => ({
       id: item.id || uuid(),
@@ -566,13 +631,13 @@ function legacyInputs() {
     'negai-enabled': s.negai.enabled,
     'negai-conc': s.negai.concentration,
     'entertainment-enabled': s.entertainment.enabled,
-    'entertainment-score': s.entertainment.enhanced ? 5 : 4,
+    'entertainment-score': entertainmentScore(s.entertainment),
     'entertainment-conc-rate': 1,
     'entertainment-national': s.entertainment.national,
     'natsuya-enabled': s.natsuya.enabled,
     'natsuya-remaining': s.natsuya.remaining,
     'natsuya-interval': 5,
-    'natsuya-score': 4,
+    'natsuya-score': natsuyaScore(s.natsuya),
     'lj-enabled': s.lj.enabled,
     'lj-score': s.lj.score,
     'lj-conc-rate': s.lj.concRate,
@@ -819,13 +884,13 @@ function applyScenarioToInputs() {
     'negai-enabled': s.negai.enabled,
     'negai-conc': s.negai.concentration,
     'entertainment-enabled': s.entertainment.enabled,
-    'entertainment-score': s.entertainment.enhanced ? 5 : 4,
+    'entertainment-score': entertainmentScore(s.entertainment),
     'entertainment-conc-rate': 1,
     'entertainment-national': s.entertainment.national,
     'natsuya-enabled': s.natsuya.enabled,
     'natsuya-remaining': s.natsuya.remaining,
     'natsuya-interval': 5,
-    'natsuya-score': 4,
+    'natsuya-score': natsuyaScore(s.natsuya),
     'lj-enabled': s.lj.enabled,
     'lj-score': s.lj.score,
     'lj-conc-rate': s.lj.concRate,
@@ -1362,20 +1427,62 @@ function isHachikuCard(card) {
 const TSUBAME_OPTION = 'character:unbalanced-tsubame';
 const SUMIKA_OPTION = 'character:sakura-sumika';
 const MISUZU_OPTION = 'character:misuzu';
+function renderCalculatorSpecial(list){
+  const scenario=state.scenario,x=scenario.specialCharacter;
+  const row=document.createElement('div');row.className='row';
+  const label=document.createElement('label');label.textContent='特殊Pアイドル選択';
+  const select=document.createElement('select');select.setAttribute('aria-label','特殊Pアイドル選択');select.append(option('','なし',!x));
+  for(const [key,name] of Object.entries(SPECIAL_CHARACTERS))select.append(option(key,name,x?.type===key));
+  select.onchange=()=>{
+    const scenario=state.scenario;
+    scenario.specialCharacter=normalizeSpecialCharacter({type:select.value});
+    scenario.roarInitialCost=true;
+    scenario.hiroTriggerRemaining=0;
+    if(scenario.specialCharacter)Object.assign(scenario,calculatorSpecialLegacy(scenario.specialCharacter));
+    else Object.assign(scenario,{tsubameActivations:0,misuzuEnabled:false,sumikaPitem:{enabled:false,count:0}});
+    renderCarryInCards();recalculateAndSave(true);
+  };
+  label.append(select);row.append(label);list.append(row);
+  if(!x)return;
+  const controls=document.createElement('div');controls.className='row calculator-special-controls';controls.style.flexWrap='wrap';
+  const changed=()=>{const scenario=state.scenario;scenario.specialCharacter=normalizeSpecialCharacter(x);Object.assign(scenario,calculatorSpecialLegacy(scenario.specialCharacter));renderCarryInCards();recalculateAndSave();};
+  const check=(text,key)=>{const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.checked=x[key];input.onchange=()=>{x[key]=input.checked;changed();};label.append(input,text);controls.append(label);};
+  const field=(text,key,min,max,suffix='',interval=0)=>{const label=document.createElement('label');label.textContent=text;const input=document.createElement('input');input.type='number';input.style.width='4.5em';input.min=min;input.max=max;input.value=interval?interval-x[key]:x[key];input.onchange=()=>{const val=clampInt(input.value,min,max,min);x[key]=interval?interval-val:val;changed();};label.append(input,suffix);controls.append(label);};
+  if(x.type==='shuki')check('固有にしゅきハートを適用','doubled');
+  if(['misuzu','hiro','roar','cm'].includes(x.type))check('Pアイテム+','enhanced');
+  if(['ed','tsubame','lj','sumika'].includes(x.type)){const interval=['ed','tsubame'].includes(x.type)?3:2;field('次の発動まで','count',1,interval,'回',interval);}
+  if(['tsubame','lj','cm'].includes(x.type))field('残り発動回数','remaining',0,3,'回');
+  if(x.type==='tsubame')field('固有残り発動回数','passiveRemaining',0,2,'回');
+  if(x.type==='ed')field('除外枚数','excluded',0,999);
+  if(x.type==='christmas'||x.type==='lj')check('固有','passive');
+  if(x.type==='lj'){check('レジェカ','legend');for(let i=0;i<3;i++){const label=document.createElement('label');label.textContent='集中増加25% 残り';const input=document.createElement('input');input.type='number';input.style.width='4.5em';input.min=0;input.max=5;input.value=x.ljTurns[i]??0;input.onchange=()=>{x.ljTurns[i]=clampInt(input.value,0,5,0);changed();};label.append(input,'ターン');controls.append(label);}}
+  if(x.type==='roar'){const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.checked=scenario.roarInitialCost!==false;input.onchange=()=>{state.scenario.roarInitialCost=input.checked;recalculateAndSave();};label.append(input,'開始時コスト2倍');controls.append(label);}
+  if(x.type==='cmTsubame'){field('固有使用回数','count',0,2,'回');controls.append('※その他の効果は未実装');}
+  if(x.type==='hiro'){
+    const label=document.createElement('label');label.textContent='Pアイテム発動';
+    const input=document.createElement('select');input.append(option('0','発動なし',!scenario.hiroTriggerRemaining));
+    for(let t=scenario.remainingTurns-1;t>0;t--)input.append(option(String(t),'残り'+t+'ターン',scenario.hiroTriggerRemaining===t));
+    input.onchange=()=>{state.scenario.hiroTriggerRemaining=Number(input.value);recalculateAndSave();};
+    label.append(input);controls.append(label);
+  }
+  if(controls.childNodes.length)list.append(controls);
+}
 function renderCarryInCards() {
   const list = $('carry-in-list');
   list.textContent = '';
+  renderCalculatorSpecial(list);
+  const special=state.scenario.specialCharacter;
   const available = state.cards.filter((card) => card.id !== 'route-drink:macchiato' && (card.reservedEffects.length > 0 || card.endTurnEffects?.length > 0));
   const appendOptions = (select, selected) => {
-    if (!state.scenario.tsubameActivations || selected === TSUBAME_OPTION)
+    if (!special&&(!state.scenario.tsubameActivations || selected === TSUBAME_OPTION))
       select.append(option(TSUBAME_OPTION, 'アンバランス燕固有', selected === TSUBAME_OPTION));
-    if(!state.scenario.misuzuEnabled||selected===MISUZU_OPTION)select.append(option(MISUZU_OPTION,'ねえ、言っちゃうよ。美鈴固有',selected===MISUZU_OPTION));
-    if (!state.scenario.sumikaPitem.enabled || selected === SUMIKA_OPTION)
+    if(!special&&(!state.scenario.misuzuEnabled||selected===MISUZU_OPTION))select.append(option(MISUZU_OPTION,'ねえ、言っちゃうよ。美鈴固有',selected===MISUZU_OPTION));
+    if (!special&&(!state.scenario.sumikaPitem.enabled || selected === SUMIKA_OPTION))
       select.append(option(SUMIKA_OPTION, '桜清夏固有（Pっち）', selected === SUMIKA_OPTION));
     available.forEach(card => select.append(option(card.id, card.name, card.id === selected)));
   };
-  if(state.scenario.misuzuEnabled){const row=document.createElement('div');row.className='carry-in-item';const select=document.createElement('select');appendOptions(select,MISUZU_OPTION);select.onchange=()=>{if(select.value===MISUZU_OPTION)return;state.scenario.misuzuEnabled=false;if(select.value===TSUBAME_OPTION)state.scenario.tsubameActivations=2;else if(select.value===SUMIKA_OPTION)state.scenario.sumikaPitem={enabled:true,count:0};else state.scenario.carryInCards.push({id:uuid(),cardId:select.value,config:blankConfig(),usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});renderCarryInCards();recalculateAndSave();};const actions=document.createElement('div');actions.className='carry-in-actions';actions.append(button('×','small icon danger',()=>{state.scenario.misuzuEnabled=false;renderCarryInCards();recalculateAndSave();}));const enhancement=document.createElement('label');enhancement.className='carry-turn check';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=state.scenario.misuzuPitemEnhanced===true;toggle.onchange=()=>{state.scenario.misuzuPitemEnhanced=toggle.checked;recalculateAndSave();};enhancement.append(toggle,'Pアイテム強化');row.append(select,actions,enhancement);list.append(row);}
-  if (state.scenario.sumikaPitem.enabled) {
+  if(!special&&state.scenario.misuzuEnabled){const row=document.createElement('div');row.className='carry-in-item';const select=document.createElement('select');appendOptions(select,MISUZU_OPTION);select.onchange=()=>{if(select.value===MISUZU_OPTION)return;state.scenario.misuzuEnabled=false;if(select.value===TSUBAME_OPTION)state.scenario.tsubameActivations=2;else if(select.value===SUMIKA_OPTION)state.scenario.sumikaPitem={enabled:true,count:0};else state.scenario.carryInCards.push({id:uuid(),cardId:select.value,config:blankConfig(),usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});renderCarryInCards();recalculateAndSave();};const actions=document.createElement('div');actions.className='carry-in-actions';actions.append(button('×','small icon danger',()=>{state.scenario.misuzuEnabled=false;renderCarryInCards();recalculateAndSave();}));const enhancement=document.createElement('label');enhancement.className='carry-turn check';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=state.scenario.misuzuPitemEnhanced===true;toggle.onchange=()=>{state.scenario.misuzuPitemEnhanced=toggle.checked;recalculateAndSave();};enhancement.append(toggle,'Pアイテム強化');row.append(select,actions,enhancement);list.append(row);}
+  if (!special&&state.scenario.sumikaPitem.enabled) {
     const row = document.createElement('div'); row.className = 'carry-in-item';
     const select = document.createElement('select'); appendOptions(select, SUMIKA_OPTION);
     select.addEventListener('change', () => {
@@ -1397,7 +1504,7 @@ function renderCarryInCards() {
     count.addEventListener('change', () => { state.scenario.sumikaPitem.count = Number(count.value); recalculateAndSave(); });
     label.append(count); row.append(select, actions, label); list.append(row);
   }
-  if (state.scenario.tsubameActivations) {
+  if (!special&&state.scenario.tsubameActivations) {
     const row = document.createElement('div');
     row.className = 'carry-in-item';
     const select = document.createElement('select');
@@ -1577,14 +1684,14 @@ function renderCarryInCards() {
 }
 
 function addCarryInCard() {
-  if(state.scenario.tsubameActivations&&!state.scenario.misuzuEnabled){state.scenario.misuzuEnabled=true;renderCarryInCards();recalculateAndSave();return;}
-  if (!state.scenario.tsubameActivations) {
+  if(!state.scenario.specialCharacter&&state.scenario.tsubameActivations&&!state.scenario.misuzuEnabled){state.scenario.misuzuEnabled=true;renderCarryInCards();recalculateAndSave();return;}
+  if (!state.scenario.specialCharacter&&!state.scenario.tsubameActivations) {
     state.scenario.tsubameActivations = 2;
     renderCarryInCards(); recalculateAndSave(); return;
   }
   const card = state.cards.find((item) => item.id !== 'route-drink:macchiato' && (item.reservedEffects.length > 0 || item.endTurnEffects?.length > 0));
   if (!card) {
-    if (!state.scenario.sumikaPitem.enabled) {state.scenario.sumikaPitem={enabled:true,count:0};renderCarryInCards();recalculateAndSave();return;}
+    if (!state.scenario.specialCharacter&&!state.scenario.sumikaPitem.enabled) {state.scenario.sumikaPitem={enabled:true,count:0};renderCarryInCards();recalculateAndSave();return;}
     setSaveStatus('予約効果を持つカードがありません');
     return;
   }
@@ -1599,13 +1706,15 @@ function addCarryInCard() {
   recalculateAndSave();
 }
 
-function setMacchiatoEnabled(enabled) {
+function setMacchiatoCount(count) {
   const id = 'route-drink:macchiato';
-  if (!enabled) state.scenario.carryInCards = state.scenario.carryInCards.filter(entry => entry.cardId !== id);
-  else if (!state.scenario.carryInCards.some(entry => entry.cardId === id)) {
-    if (!getCard(id)) state.cards.push(RouteCardModel.makeCatalog().find(card => card.id === id));
-    state.scenario.carryInCards.push({id:uuid(),cardId:id,config:{base:'base',custom:'',enhancement:''},upgraded:false,usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});
-  }
+  const rows=state.scenario.carryInCards;
+  let actual=rows.filter(entry=>entry.cardId===id).length;
+  count=clampInt(count,0,Math.max(0,50-(rows.length-actual)),0);
+  if(count>0&&!getCard(id))state.cards.push(RouteCardModel.makeCatalog().find(card=>card.id===id));
+  while(actual<count){rows.push({id:uuid(),cardId:id,config:{base:'base',custom:'',enhancement:''},upgraded:false,usedAtRemaining:Math.min(99,state.scenario.remainingTurns+1)});actual++;}
+  while(actual>count){const index=rows.findLastIndex(entry=>entry.cardId===id);rows.splice(index,1);actual--;}
+  return actual;
 }
 
 function renderExternalOrder() {
@@ -1643,16 +1752,10 @@ function renderExternalOrder() {
       });
       nationalLabel.append(national, '国民エンタメ');
 
-      const enhancedLabel = document.createElement('label');
-      const enhanced = document.createElement('input');
-      enhanced.type = 'checkbox';
-      enhanced.checked = Boolean(setting.enhanced);
-      enhanced.addEventListener('change', () => {
-        state.scenario[id].enhanced = enhanced.checked;
-        recalculateAndSave();
-      });
-      enhancedLabel.append(enhanced, '強化済み');
-      settings.append(nationalLabel, enhancedLabel);
+      const upgrade=document.createElement('select');upgrade.setAttribute('aria-label','エンタメの強化');
+      ['未強化','+','++'].forEach((title,i)=>upgrade.append(option(String(i),title,i===entertainmentUpgradeLevel(setting))));
+      upgrade.onchange=()=>{const setting=state.scenario[id];setting.upgradeLevel=Number(upgrade.value);setting.enhanced=setting.upgradeLevel>0;setting.score=entertainmentScore(setting);recalculateAndSave();};
+      settings.append(nationalLabel,upgrade);
     }
     if (id === 'natsuya') {
       const remainingLabel = document.createElement('label');
@@ -1667,7 +1770,10 @@ function renderExternalOrder() {
         recalculateAndSave();
       });
       remainingLabel.append(remaining);
-      settings.append(remainingLabel);
+      const upgrade=document.createElement('select');upgrade.setAttribute('aria-label','夏夜の強化');
+      [1,2].forEach(i=>upgrade.append(option(String(i),'+'.repeat(i),i===natsuyaUpgradeLevel(setting))));
+      upgrade.onchange=()=>{const setting=state.scenario[id];setting.upgradeLevel=Number(upgrade.value);setting.score=natsuyaScore(setting);recalculateAndSave();};
+      settings.append(remainingLabel,upgrade);
     }
     const up = button('↑', 'small icon', () => moveArrayItem(state.externalOrder, index, index - 1, renderExternalOrder));
     up.disabled = index === 0;
@@ -1684,11 +1790,11 @@ function renderExternalOrder() {
   tenshinLabel.append(tenshinInput, '天真爛漫');
   const endTurnRow = document.createElement('div'); endTurnRow.className = 'row';
   const macchiatoLabel = document.createElement('label'); macchiatoLabel.className = 'check';
-  const macchiatoInput = document.createElement('input'); macchiatoInput.type = 'checkbox';
+  const macchiatoInput = document.createElement('input'); macchiatoInput.type = 'number';macchiatoInput.style.width='4.5em';macchiatoInput.min='0';macchiatoInput.max='50';macchiatoInput.setAttribute('aria-label','マキアート本数');
   macchiatoInput.id = 'macchiato-enabled';
-  macchiatoInput.checked = state.scenario.carryInCards.some(entry => entry.cardId === 'route-drink:macchiato');
-  macchiatoInput.addEventListener('change', () => { setMacchiatoEnabled(macchiatoInput.checked); renderCarryInCards(); recalculateAndSave(); });
-  macchiatoLabel.append(macchiatoInput, 'マキアート');
+  macchiatoInput.value = state.scenario.carryInCards.filter(entry => entry.cardId === 'route-drink:macchiato').length;
+  macchiatoInput.addEventListener('change', () => { macchiatoInput.value=setMacchiatoCount(clampInt(macchiatoInput.value,0,50,0)); renderCarryInCards(); recalculateAndSave(); });
+  macchiatoLabel.append('マキアート',macchiatoInput);
   endTurnRow.append(tenshinLabel, macchiatoLabel); list.append(endTurnRow);
   renderKyakkouSettings(list);
 }
@@ -1906,7 +2012,7 @@ function buildCalcState() {
   return {
     concentration: s.concentration,
     good: s.good,
-    paramBoost: s.paramBoost / 100,
+    paramBoost: (s.paramBoost+(s.specialCharacter?.type==='cmTsubame'?s.specialCharacter.count*10:0)) / 100,
     goodGainBoost: s.goodGainBoostTurns > 0 ? s.goodGainBoost / 100 : 0,
     goodGainBoostRemaining: Math.max(0, Math.floor(s.goodGainBoostTurns)),
     goodGainBoostFresh: Boolean(s.goodGainBoostFresh),
@@ -2056,7 +2162,7 @@ function applyEffect(calc, card, rawEffect, events, upgraded = false, sourceSuff
         const before = calc.concentration;
         calc.concentration = Math.max(0, calc.concentration + value);
         if (calc.concentration !== before) events.push(`${source} 集中 ${fmt(before, 2)} → ${fmt(calc.concentration, 2)}`);
-      } else addConcentration(calc, events, value, source);
+      } else { const before=calc.concentration; addConcentration(calc, events, value, source); if(direct&&calc.specialLj&&calc.concentration-before>=7)addScore(calc,events,12,{source:'もうためらわない',concRate:1.5}); }
       break;
     case 'good':
       addGood(calc, events, value, source, direct);
@@ -2099,7 +2205,7 @@ function applyNatsuya(calc, events) {
   calc.natsuyaRemaining -= 1;
   if (calc.natsuyaRemaining > 0) events.push(`夏夜発動まで残り${calc.natsuyaRemaining}回`);
   if (calc.natsuyaRemaining <= 0) {
-    addScore(calc, events, 4, { source: '夏夜', concRate: 1 });
+    addScore(calc, events, natsuyaScore(setting), { source: '夏夜', concRate: 1 });
     calc.natsuyaRemaining = 5;
 
   }
@@ -2111,7 +2217,7 @@ function applyExternalEffect(id, calc, card, events) {
   if (id === 'negai' && card.kind === 'active' && s.negai.enabled) {
     addConcentration(calc, events, 1, '願いの力');
   } else if (id === 'entertainment' && card.kind === 'active' && s.entertainment.enabled) {
-    addScore(calc, events, s.entertainment.enhanced ? 5 : 4, {
+    addScore(calc, events, entertainmentScore(s.entertainment), {
       source: '至高のエンタメ',
       count: s.entertainment.national ? 2 : 1,
       concRate: 1,
@@ -2139,6 +2245,17 @@ function scheduleReservedEffects(queue, card, usedAtRemaining, upgraded, routeSt
 
 function simulateRoute(route) {
   const calc = buildCalcState();
+  const special=normalizeSpecialCharacter(state.scenario.specialCharacter);
+  let specialCount=special?.count??0,specialRemaining=special?.remaining??0,excluded=special?.excluded??0;
+  let roarExiled=false,roarCost=special?.type==='roar'&&route.turns.length<=(special.enhanced?5:4)&&state.scenario.roarInitialCost!==false;
+  const ljBuffs=[];
+  if(special)calc.tsubameRemaining=special.type==='tsubame'?special.passiveRemaining:0;
+  if(special?.type==='sumika')calc.sumikaPitemCount=special.count;
+  if(special?.type==='lj'){
+    calc.specialLj=special.passive;
+    if(special.legend)calc.concGainBoost+=.1;
+    for(const turns of special.ljTurns)if(turns>0){ljBuffs.push({remaining:turns,fresh:false});calc.concGainBoost+=.25;}
+  }
   const warnings = [];
   const turns = [];
   const reservedQueue = new Map();
@@ -2184,6 +2301,17 @@ function simulateRoute(route) {
     const turnStartScore = calc.score;
     const startEvents = [];
     const beforeReservedScore = calc.score;
+    if(turnIndex>0&&special){
+      if(special.type==='hiro'&&remaining===state.scenario.hiroTriggerRemaining)addConcentration(calc,startEvents,special.enhanced?7:5,'まだ見ぬ世界へ');
+      roarCost=false;
+      if(special.type==='roar'&&remaining<=(special.enhanced?5:4)&&specialRemaining>0&&roarExiled){
+        specialRemaining--;roarExiled=false;roarCost=true;
+      }
+      if(special.type==='christmas'){
+        if(remaining<=2&&specialRemaining>0){specialRemaining--;addScore(calc,startEvents,calc.good*.7,{source:'クリ佑芽Pアイテム'});}
+        if(special.passive)addGood(calc,startEvents,2,'おすそわけですっ！',false);
+      }
+    }
     (reservedQueue.get(remaining) ?? []).forEach((entry) => {
       applyEffect(calc, entry.card, entry.effect, startEvents);
     });
@@ -2197,6 +2325,7 @@ function simulateRoute(route) {
       good: calc.good,
       kyakkouCount: calc.kyakkouCount,
       sumikaPitemCount: calc.sumikaPitemCount,
+      superGoodTurns:calc.superGoodTurns,
     };
     const cards = [];
     turn.cardIds.forEach((cardId, cardIndex) => {
@@ -2213,15 +2342,31 @@ function simulateRoute(route) {
       const superGoodBefore = calc.superGoodTurns;
       const events = [];
       let paid=false;
-      card.preEffects.forEach((effect)=>{const before={good:calc.good,concentration:calc.concentration,superGoodTurns:calc.superGoodTurns};applyEffect(calc,{...card,name:'使用時効果'},effect,events,upgraded,'',true);if(effect.count!==0&&effect.value<0&&(calc.good<before.good||calc.concentration<before.concentration||calc.superGoodTurns<before.superGoodTurns))paid=true;});
-      const itemReady=state.scenario.misuzuEnabled&&paid&&calc.concentration>=13;
+      card.preEffects.forEach((rawEffect)=>{const effect=roarCost&&rawEffect.value<0&&['good','concentration','superGood'].includes(rawEffect.type)?{...rawEffect,value:rawEffect.value*2}:rawEffect;const before={good:calc.good,concentration:calc.concentration,superGoodTurns:calc.superGoodTurns};applyEffect(calc,{...card,name:'使用時効果'},effect,events,upgraded,'',true);if(effect.count!==0&&effect.value<0&&(calc.good<before.good||calc.concentration<before.concentration||calc.superGoodTurns<before.superGoodTurns))paid=true;});
+      const itemReady=(special?special.type==='misuzu':state.scenario.misuzuEnabled)&&paid&&calc.concentration>=13;
+      const name=card.name.replace(/\+$/,'');
+      const michiReady=special?.type==='michi'&&paid&&calc.good>=3;
+      const concentrationCard=card.effects.some(e=>e.type==='concentration'&&e.value>0&&e.count!==0)&&!(name==='楽観的'&&goodBefore<=0);
       state.externalOrder.filter((id) => id !== 'natsuya').forEach((id) => applyExternalEffect(id, calc, card, events));
-      applySumikaPitem(calc, card, events);
+      if(!special||special.type==='sumika')applySumikaPitem(calc, card, events,special?.type==='sumika');
+      if(special){
+        const advance=(interval,limited,fn)=>{if(limited&&specialRemaining<=0)return;if(++specialCount>=interval){specialCount=0;if(limited)specialRemaining--;fn();}};
+        if(special.type==='tsubame'&&card.kind==='mental'&&calc.concentration>=13)advance(3,true,()=>addConcentration(calc,events,6,'乖離する美学'));
+        if(special.type==='ed'&&concentrationCard)advance(3,false,()=>addConcentration(calc,events,Math.ceil(excluded/2),'ED佑芽Pアイテム'));
+        if(special.type==='lj'&&card.kind==='active')advance(2,true,()=>{ljBuffs.push({remaining:5,fresh:true});shareConcScoreBuffPeriods(ljBuffs);calc.concGainBoost+=.25;events.push('LJ清夏Pアイテム：集中増加量+25%（5ターン）');});
+        if(special.type==='shuki'&&card.kind==='mental'){addConcentration(calc,events,2,'自己肯定感爆上げ↑↑');if(special.doubled)addConcentration(calc,events,2,'自己肯定感爆上げ↑↑');}
+      }
       applyExternalEffect('natsuya', calc, card, events);
       applyCardBody(calc, card, events, upgraded, goodBefore, concBefore, superGoodBefore);
-      if(itemReady){addConcentration(calc,events,state.scenario.misuzuPitemEnhanced?3:2,'夏の足音');addConcScoreBuff(calc,.05,1);events.push('夏の足音 集中強化 +5%（1ターン）');}
+      if(name==='狂い咲け！'&&excluded>=4)addScore(calc,events,5,{source:name});
+      if(name==='獲物はあなた'){if(remaining<=5)addScore(calc,events,5,{source:name});if(remaining===1)addScore(calc,events,10,{source:name});roarExiled=true;}
+      if(name==='どきどきはそのまま'&&calc.concentration>=10){const plus=card.name.endsWith('+');addScore(calc,events,plus?67:40,{source:name,concRate:plus?5.5:5});}
+      if(michiReady){addConcentration(calc,events,2,'みちなる千奈Pアイテム');addGood(calc,events,-1,'みちなる千奈Pアイテム',false);}
+      if(special?.type==='cm'&&name==='軽い足取り'&&specialRemaining>0){specialRemaining--;addGood(calc,events,special.enhanced?2:1,'CM咲季Pアイテム',false);}
+      if(itemReady){addConcentration(calc,events,(special?special.enhanced:state.scenario.misuzuPitemEnhanced)?3:2,'夏の足音');addConcScoreBuff(calc,.05,1);events.push('夏の足音 集中強化 +5%（1ターン）');}
       scheduleReservedEffects(reservedQueue, card, remaining, upgraded, route.turns.length);
       applyKyakkou(calc, card, events, goodBefore);
+      if(['スリリング','エキサイト','獲物はあなた','始まりの合図','はじまりの合図','眠気'].includes(name))excluded++;
       cards.push({
         index: cardIndex + 1,
         name: `${card.name}${upgraded ? '（強化）' : ''}`,
@@ -2230,6 +2375,7 @@ function simulateRoute(route) {
         cumulativeScore: calc.score,
         concentration: calc.concentration,
         good: calc.good,
+        superGoodTurns:calc.superGoodTurns,
         paramBoost: currentParamBoost(calc),
         concGainBoost: calc.concGainBoost,
         concScoreBoost: calc.concScoreBoost,
@@ -2250,6 +2396,8 @@ function simulateRoute(route) {
     if (state.scenario.tenshin.enabled && calc.concentration >= 3) {
       addConcentration(calc, endEvents, 2, '天真爛漫');
     }
+    for(const b of ljBuffs){if(!b.fresh||b.ageThisTurn)b.remaining--;delete b.ageThisTurn;b.fresh=false;if(b.remaining===0)calc.concGainBoost-=.25;}
+    for(let i=ljBuffs.length-1;i>=0;i--)if(ljBuffs[i].remaining<=0)ljBuffs.splice(i,1);
     endConcScoreBuffTurn(calc);ageGainAdd(calc);
     if (!calc.superGoodFresh) calc.superGoodTurns = Math.max(0, calc.superGoodTurns - 1);
     calc.superGoodFresh = false;
@@ -2275,6 +2423,7 @@ function simulateRoute(route) {
         sumikaPitemCount: calc.sumikaPitemCount,
         concentration: calc.concentration,
         good: calc.good,
+        superGoodTurns:calc.superGoodTurns,
         goodBeforeEnd,
         goodGainBoost: calc.goodGainBoost,
         goodGainBoostRemaining: calc.goodGainBoostRemaining,
@@ -2295,6 +2444,7 @@ function simulateRoute(route) {
       sumikaPitemCount: calc.sumikaPitemCount,
       concentration: calc.concentration,
       good: calc.good,
+      superGoodTurns:calc.superGoodTurns,
       paramBoost: currentParamBoost(calc),
       concGainBoost: calc.concGainBoost,
       concScoreBoost: calc.concScoreBoost,
@@ -2591,7 +2741,7 @@ function bindEvents() {
     const input = $(id);
     const update = () => {
       readScenarioFromInputs();
-      if (id === 'remaining-turns') renderRoutes();
+      if (id === 'remaining-turns') {renderRoutes();if(state.scenario.specialCharacter?.type==='hiro')renderCarryInCards();}
       recalculate();
       queueSave();
     };
@@ -2839,9 +2989,9 @@ function renderKyakkouSettings(list) {
 }
 
 // Pっち: count skill-card uses, not drinks or turns. Concentration threshold intentionally omitted.
-function applySumikaPitem(calc, card, events) {
+function applySumikaPitem(calc, card, events, selected=false) {
   const setting = state.scenario.sumikaPitem;
-  if (!setting?.enabled || !['active', 'mental', 'trouble'].includes(card.kind)) return;
+  if ((!setting?.enabled&&!selected) || !['active', 'mental', 'trouble'].includes(card.kind)) return;
   calc.sumikaPitemCount += 1;
   if (calc.sumikaPitemCount < 2) return;
   calc.sumikaPitemCount = 0;
