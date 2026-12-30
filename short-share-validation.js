@@ -103,7 +103,7 @@
     if(d.scenario.concGainAddRows!=null){if(!arr(d.scenario.concGainAddRows,99))fail();for(const row of d.scenario.concGainAddRows){if(!obj(row)||!int(row.value,0,999)||!int(row.turns,1,99)||typeof row.fresh!=='boolean')fail();}}
     const cards=new Map();
     for(const c of d.cards) {
-      if(!obj(c)||!str(c.id)||!c.id||cards.has(c.id)||!str(c.name)||!['active','mental','drink'].includes(c.kind)||!obj(c.variants)) fail();
+      if(!obj(c)||!str(c.id)||!c.id||cards.has(c.id)||!str(c.name)||!['active','mental','trouble','drink'].includes(c.kind)||!obj(c.variants)) fail();
       effectGroups(c); patches(c.variants.plus);
       for(const group of [c.variants.customs,c.variants.enhancements]) {
         if(!arr(group,50)) fail();

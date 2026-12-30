@@ -4,7 +4,7 @@ let STORAGE_KEY = 'last-turn-route-tool:v1';
 const IMPORT_BACKUP_KEY = 'last-turn-route-tool:before-import';
 const ATTRIBUTES = ['vo', 'da', 'vi'];
 const ATTRIBUTE_LABELS = { vo: 'Vo', da: 'Da', vi: 'Vi' };
-const CARD_KIND_LABELS = { active: 'アクティブ', mental: 'メンタル', drink: 'その他' };
+const CARD_KIND_LABELS = { active: 'アクティブ', mental: 'メンタル', trouble: 'トラブル', drink: 'その他' };
 
 const EFFECT_TYPES = [
   { value: 'score', label: 'パラメータ+' },
@@ -294,7 +294,7 @@ function normalizeCards(rawCards, addGamu = true) {
     ...raw,
     id: raw.id || uuid(),
     name: raw.name || '無名カード',
-    kind: ['active', 'mental', 'drink'].includes(raw.kind) ? raw.kind : 'active',
+    kind: ['active', 'mental', 'trouble', 'drink'].includes(raw.kind) ? raw.kind : 'active',
     ljReaction: Boolean(raw.ljReaction),
     preEffects: Array.isArray(raw.preEffects) ? raw.preEffects.map(normalizeEffect) : [],
     effects: Array.isArray(raw.effects) ? raw.effects.map(normalizeEffect) : [],
@@ -1114,7 +1114,7 @@ function renderCardEditor() {
   const kindSelect = document.createElement('select');
   kindSelect.setAttribute('aria-label', 'カード種別');
   kindSelect.title = 'カード種別';
-  [['active', 'アクティブ'], ['mental', 'メンタル'], ['drink', 'その他']]
+  [['active', 'アクティブ'], ['mental', 'メンタル'], ['trouble', 'トラブル'], ['drink', 'その他']]
     .forEach(([value, label]) => kindSelect.append(option(value, label, card.kind === value)));
   kindSelect.addEventListener('change', () => {
     card.kind = kindSelect.value;
@@ -2107,7 +2107,7 @@ function applyNatsuya(calc, events) {
 
 function applyExternalEffect(id, calc, card, events) {
   const s = state.scenario;
-  const isSkill = card.kind === 'active' || card.kind === 'mental';
+  const isSkill = ['active', 'mental', 'trouble'].includes(card.kind);
   if (id === 'negai' && card.kind === 'active' && s.negai.enabled) {
     addConcentration(calc, events, 1, '願いの力');
   } else if (id === 'entertainment' && card.kind === 'active' && s.entertainment.enabled) {
@@ -2841,7 +2841,7 @@ function renderKyakkouSettings(list) {
 // Pっち: count skill-card uses, not drinks or turns. Concentration threshold intentionally omitted.
 function applySumikaPitem(calc, card, events) {
   const setting = state.scenario.sumikaPitem;
-  if (!setting?.enabled || !['active', 'mental'].includes(card.kind)) return;
+  if (!setting?.enabled || !['active', 'mental', 'trouble'].includes(card.kind)) return;
   calc.sumikaPitemCount += 1;
   if (calc.sumikaPitemCount < 2) return;
   calc.sumikaPitemCount = 0;
@@ -2853,7 +2853,7 @@ function applySumikaPitem(calc, card, events) {
 
 function applyKyakkou(calc, card, events, goodBefore) {
   const setting = state.scenario.kyakkou;
-  if (!setting.enabled || !['active', 'mental'].includes(card.kind)) return;
+  if (!setting.enabled || !['active', 'mental', 'trouble'].includes(card.kind)) return;
   if (goodBefore > 20 && calc.good > 20) return;
   calc.kyakkouCount += 1;
 
