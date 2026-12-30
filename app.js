@@ -2335,7 +2335,9 @@ function simulateRoute(route) {
     };
     const cards = [];
     turn.cardIds.forEach((cardId, cardIndex) => {
-      const card = resolveCard(getCard(cardId), turn.configs?.[cardIndex] ?? { base: turn.upgraded?.[cardIndex] ? 'plus' : 'base' });
+      const baseCard=getCard(cardId);
+      const config=turn.configs?.[cardIndex] ?? {base:turn.upgraded?.[cardIndex]?'plus':'base'};
+      const card = resolveCard(baseCard,config);
       if (!card) {
         warnings.push(`残り${remaining}ターン ${cardIndex + 1}枚目が削除済みです。`);
         return;
@@ -2350,7 +2352,7 @@ function simulateRoute(route) {
       let paid=false;
       card.preEffects.forEach((rawEffect)=>{const effect=roarCost&&rawEffect.value<0&&['good','concentration','superGood'].includes(rawEffect.type)?{...rawEffect,value:rawEffect.value*2}:rawEffect;const before={good:calc.good,concentration:calc.concentration,superGoodTurns:calc.superGoodTurns};applyEffect(calc,{...card,name:'使用時効果'},effect,events,upgraded,'',true);if(effect.count!==0&&effect.value<0&&(calc.good<before.good||calc.concentration<before.concentration||calc.superGoodTurns<before.superGoodTurns))paid=true;});
       const itemReady=(special?special.type==='misuzu':state.scenario.misuzuEnabled)&&paid&&calc.concentration>=13;
-      const name=card.name.replace(/\+$/,'');
+      const name=baseCard.name;
       const michiReady=special?.type==='michi'&&paid&&calc.good>=3;
       const concentrationCard=card.effects.some(e=>e.type==='concentration'&&e.value>0&&e.count!==0)&&!(name==='楽観的'&&goodBefore<=0);
       state.externalOrder.filter((id) => id !== 'natsuya').forEach((id) => applyExternalEffect(id, calc, card, events));
@@ -2366,7 +2368,7 @@ function simulateRoute(route) {
       applyCardBody(calc, card, events, upgraded, goodBefore, concBefore, superGoodBefore);
       if(name==='狂い咲け！'&&excluded>=4)addScore(calc,events,5,{source:name});
       if(name==='獲物はあなた'){if(remaining<=5)addScore(calc,events,5,{source:name});if(remaining===1)addScore(calc,events,10,{source:name});roarExiled=true;}
-      if(name==='どきどきはそのまま'&&calc.concentration>=10){const plus=card.name.endsWith('+');addScore(calc,events,plus?67:40,{source:name,concRate:plus?5.5:5});}
+      if(name==='どきどきはそのまま'&&calc.concentration>=10){const plus=config.base==='plus';addScore(calc,events,plus?67:40,{source:name,concRate:plus?5.5:5});}
       if(michiReady){addConcentration(calc,events,2,'みちなる千奈Pアイテム');addGood(calc,events,-1,'みちなる千奈Pアイテム',false);}
       if(special?.type==='cm'&&name==='軽い足取り'&&specialRemaining>0){specialRemaining--;addGood(calc,events,special.enhanced?2:1,'CM咲季Pアイテム',false);}
       if(itemReady){addConcentration(calc,events,(special?special.enhanced:state.scenario.misuzuPitemEnhanced)?3:2,'夏の足音');addConcScoreBuff(calc,.05,1);events.push('夏の足音 集中強化 +5%（1ターン）');}
